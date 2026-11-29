@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./responsive.css">
   <link rel="stylesheet" href="./device-layout.css">
   <link rel="stylesheet" href="./custom-tools.css?v=60">
+  <link rel="stylesheet" href="./structure-export.css?v=1">
   <link rel="stylesheet" href="./footer-community.css">
   <script type="importmap">
     {
@@ -215,6 +216,77 @@
       </div>
       </footer>
   </div>
+  <dialog id="structureExportDialog" class="structure-export-dialog" aria-labelledby="structureExportTitle">
+    <div class="structure-export-shell">
+      <header class="structure-export-header">
+        <div class="structure-export-heading-copy">
+          <span class="structure-export-eyebrow">MINECRAFT BEDROCK EDITION</span>
+          <h2 id="structureExportTitle">Structure Block <span>· Save</span></h2>
+          <p>Name your build and inspect its bounds before exporting.</p>
+        </div>
+        <button id="closeStructureExport" class="structure-export-close" type="button" aria-label="Close structure export">×</button>
+      </header>
+      <div class="structure-export-layout">
+        <section class="structure-export-settings" aria-label="Structure settings">
+          <div class="structure-export-mode"><span class="structure-mode-indicator"></span> MODE <strong>SAVE</strong></div>
+          <label class="structure-export-field" for="structureExportName">
+            <span>STRUCTURE NAME</span>
+            <input id="structureExportName" type="text" maxlength="128" value="mystructure:untitled_structure" autocomplete="off" spellcheck="false">
+            <small>Bedrock resource name · defaults to <code>mystructure:</code></small>
+          </label>
+          <div class="structure-export-values">
+            <div class="structure-axis-column">
+              <strong>SIZE</strong>
+              <label><i class="axis-x">X</i><output id="structureSizeX">16</output></label>
+              <label><i class="axis-y">Y</i><output id="structureSizeY">16</output></label>
+              <label><i class="axis-z">Z</i><output id="structureSizeZ">16</output></label>
+            </div>
+            <div class="structure-axis-column">
+              <strong>ORIGIN</strong>
+              <label><i class="axis-x">X</i><output id="structureOriginX">0</output></label>
+              <label><i class="axis-y">Y</i><output id="structureOriginY">0</output></label>
+              <label><i class="axis-z">Z</i><output id="structureOriginZ">0</output></label>
+            </div>
+          </div>
+          <label class="structure-export-toggle">
+            <input id="structureShowBounds" type="checkbox" checked>
+            <span class="structure-toggle-track"></span>
+            <span>Show bounding box</span>
+          </label>
+          <div class="structure-export-summary">
+            <strong id="structureExportBlockCount">0 BLOCKS</strong>
+            <span id="structureExportFilename">untitled_structure.mcstructure</span>
+          </div>
+          <p id="structureExportStatus" class="structure-export-status" role="status" aria-live="polite">Preview follows the current workspace.</p>
+        </section>
+        <section class="structure-export-preview-section" aria-label="Rotatable structure preview">
+          <div class="structure-preview-heading">
+            <span>3D PREVIEW</span>
+            <span id="structurePreviewDimensions">16 × 16 × 16</span>
+          </div>
+          <div class="structure-preview-frame">
+            <canvas id="structureExportPreview" aria-label="Rotatable three-dimensional structure preview"></canvas>
+            <div class="structure-preview-overlay">
+              <span id="structurePreviewName">mystructure:untitled_structure</span>
+              <small>DRAG TO ROTATE · SCROLL TO ZOOM</small>
+            </div>
+          </div>
+          <div class="structure-preview-foot">
+            <span>BEDROCK SAVE MODE</span>
+            <span>BOUNDARY PREVIEW</span>
+          </div>
+        </section>
+      </div>
+      <footer class="structure-export-footer">
+        <button id="cancelStructureExport" class="structure-export-cancel" type="button">CANCEL</button>
+        <div class="structure-export-downloads">
+          <button id="exportStructureFunction" class="structure-export-function" type="button">DOWNLOAD .MCFUNCTION</button>
+          <button id="exportStructureFile" class="structure-export-primary" type="button">EXPORT .MCSTRUCTURE</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <dialog id="structureLibraryDialog" class="structure-library-dialog" aria-labelledby="structureLibraryTitle">
     <div class="structure-library-shell">
       <header class="structure-library-header">
@@ -479,9 +551,10 @@
   </dialog>
 
   <script defer src="./catalog-fallback.js"></script>
-  <script type="module" src="./builder.js?v=70"></script>
+  <script type="module" src="./builder.js?v=71"></script>
   <script type="module" src="./custom-tools.js?v=59"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
+  <script type="module" src="./structure-export.js?v=1"></script>
   <script defer src="./visitor-tracker.js"></script>
   <script defer src="./block-icons.js"></script>
 </body>
