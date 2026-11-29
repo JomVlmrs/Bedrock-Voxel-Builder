@@ -241,7 +241,7 @@ function validateBlockId(value) {
   return /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value) && value.length <= 128;
 }
 function registerLibraryBlock(block) {
-  builder.registerCustomBlock(block);
+  return Boolean(builder?.registerCustomBlock(block));
 }
 async function loadCustomLibrary() {
   await waitForBuilder();
@@ -306,8 +306,21 @@ function renderLibrary(blocks) {
     use.type = 'button';
     use.textContent = 'Use block';
     use.addEventListener('click', () => {
-      builder.selectBlock(block.id);
+      // The library is persisted server-side, while model definitions live in
+      // the builder's in-memory registry. Rehydrate a missing definition before
+      // selecting so a palette entry can never become a brush without geometry.
+      if (!builder.hasCustomBlock(block.id) && !registerLibraryBlock(block)) {
+        setMessage(libraryStatus, 'This custom block could not be loaded into the 3D editor. Refresh the library and try again.', true);
+        return;
+      }
+      if (!builder.selectBlock(block.id)) {
+        if (!registerLibraryBlock(block) || !builder.selectBlock(block.id)) {
+          setMessage(libraryStatus, 'This custom block could not be selected. Refresh the library and try again.', true);
+          return;
+        }
+      }
       closeBlockDialog();
+      setMessage(libraryStatus, block.name + ' is selected. Click an empty cell in the 3D preview to place it.');
       if (window.matchMedia('(max-width: 900px)').matches) builder.setView('canvas');
     });
     const remove = document.createElement('button');

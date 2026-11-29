@@ -3158,6 +3158,9 @@ window.BedrockBuilder = {
   getPlacedCount(id) {
     return countPlacedForBlock(id);
   },
+  hasCustomBlock(id) {
+    return customBlockDefinitions.has(String(id || "").trim().toLowerCase());
+  },
   setView(view) {
     setMobileView(view);
   },
