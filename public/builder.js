@@ -2279,8 +2279,46 @@ function stateTagsFor(states) {
   }
   return tags;
 }
-function buildMcstructureNbt() {
-  const size = [currentSize.x, currentSize.y, currentSize.z];
+function normalizeStructureExportSettings(settings = {}) {
+  const rawSize = settings.size || currentSize;
+  const size = {
+    x: Number(rawSize.x ?? currentSize.x),
+    y: Number(rawSize.y ?? currentSize.y),
+    z: Number(rawSize.z ?? currentSize.z)
+  };
+  for (const axis of ["x", "y", "z"]) {
+    if (!Number.isInteger(size[axis]) || size[axis] < 1 || size[axis] > MAX_WORKSPACE_DIMENSION) {
+      throw new Error(`Structure size ${axis.toUpperCase()} must be between 1 and ${MAX_WORKSPACE_DIMENSION} blocks.`);
+    }
+  }
+  const volume = size.x * size.y * size.z;
+  if (!Number.isSafeInteger(volume) || volume > MAX_STRUCTURE_VOLUME) {
+    throw new Error(`The selected bounds exceed your current tier's ${MAX_STRUCTURE_VOLUME.toLocaleString()}-cell structure limit.`);
+  }
+  const rawPlacement = Array.isArray(settings.placement) ? settings.placement :
+    Array.isArray(settings.origin) ? settings.origin : [
+      ui.originX.value || 0, ui.originY.value || 0, ui.originZ.value || 0
+    ];
+  const placement = rawPlacement.map((value) => Number(value));
+  if (placement.length !== 3 || placement.some((value) =>
+    !Number.isInteger(value) || Math.abs(value) > 30000000)) {
+    throw new Error("Placement coordinates must be whole numbers between -30000000 and 30000000.");
+  }
+  return {
+    size,
+    placement,
+    coordinateMode: settings.coordinateMode === "absolute" || settings.coordinateMode === "relative"
+      ? settings.coordinateMode
+      : (ui.coordinateMode.value === "absolute" ? "absolute" : "relative")
+  };
+}
+function isInsideStructureBounds(record, size) {
+  return record.x >= 0 && record.y >= 0 && record.z >= 0 &&
+    record.x < size.x && record.y < size.y && record.z < size.z;
+}
+function buildMcstructureNbt(settings = {}) {
+  const exportSettings = normalizeStructureExportSettings(settings);
+  const size = [exportSettings.size.x, exportSettings.size.y, exportSettings.size.z];
   const volume = size[0] * size[1] * size[2];
   if (volume > MAX_STRUCTURE_VOLUME) throw new Error("Structure dimensions exceed the supported cell limit.");
   const palette = []; const lookup = new Map();
@@ -2294,6 +2332,7 @@ function buildMcstructureNbt() {
   const airIndex = addPaletteEntry({ name: "minecraft:air", states: {} });
   const primary = new Array(volume).fill(airIndex);
   for (const record of placedBlocks.values()) {
+    if (!isInsideStructureBounds(record, exportSettings.size)) continue;
     const index = (record.x * size[1] + record.y) * size[2] + record.z;
     primary[index] = /(^|:)structure_void$/.test(record.name || record.id)
       ? -1
@@ -2319,11 +2358,7 @@ function buildMcstructureNbt() {
           })
         })
       }),
-      structure_world_origin: makeList("int", [
-        Number.parseInt(ui.originX.value || "0", 10) || 0,
-        Number.parseInt(ui.originY.value || "0", 10) || 0,
-        Number.parseInt(ui.originZ.value || "0", 10) || 0
-      ])
+      structure_world_origin: makeList("int", exportSettings.placement)
     }
   };
 }
@@ -2337,16 +2372,17 @@ function encodeBlockStates(states) {
     return `${JSON.stringify(key)}=${encoded}`;
   }).join(", ") + "]";
 }
-function outputCoordinate(value, axis) {
-  if (ui.coordinateMode.value === "absolute") {
-    const input = axis === 0 ? ui.originX : axis === 1 ? ui.originY : ui.originZ;
-    return String((Number.parseInt(input.value || "0", 10) || 0) + value);
-  }
-  return value === 0 ? "~" : `~${value}`;
+function outputCoordinate(value, axis, exportSettings) {
+  const coordinate = exportSettings.placement[axis] + value;
+  if (exportSettings.coordinateMode === "absolute") return String(coordinate);
+  return coordinate === 0 ? "~" : `~${coordinate}`;
 }
-function generateMcfunction(structureName = "mystructure:untitled_structure") {
+function generateMcfunction(structureName = "mystructure:untitled_structure", settings = {}) {
+  const exportSettings = normalizeStructureExportSettings(settings);
   const rows = new Map();
-  const blocks = [...placedBlocks.values()].filter((block) => ui.includeAir.checked || block.id !== "air");
+  const blocks = [...placedBlocks.values()].filter((block) =>
+    isInsideStructureBounds(block, exportSettings.size) &&
+    (ui.includeAir.checked || block.id !== "air"));
   if (!blocks.length) throw new Error("There are no placed blocks to export.");
   for (const block of blocks) {
     const key = `${block.y},${block.z}`;
@@ -2370,22 +2406,21 @@ function generateMcfunction(structureName = "mystructure:untitled_structure") {
         JSON.stringify([row[end + 1].name, row[end + 1].states || {}]) === signature) end += 1;
       if (ui.useFill.checked && end > index) {
         const last = row[end];
-        commands.push(`fill ${outputCoordinate(start.x,0)} ${outputCoordinate(start.y,1)} ${outputCoordinate(start.z,2)} ${outputCoordinate(last.x,0)} ${outputCoordinate(last.y,1)} ${outputCoordinate(last.z,2)} ${start.name}${encodeBlockStates(start.states)}`);
+        commands.push(`fill ${outputCoordinate(start.x,0,exportSettings)} ${outputCoordinate(start.y,1,exportSettings)} ${outputCoordinate(start.z,2,exportSettings)} ${outputCoordinate(last.x,0,exportSettings)} ${outputCoordinate(last.y,1,exportSettings)} ${outputCoordinate(last.z,2,exportSettings)} ${start.name}${encodeBlockStates(start.states)}`);
       } else {
         for (let i = index; i <= end; i += 1) {
           const block = row[i];
-          commands.push(`setblock ${outputCoordinate(block.x,0)} ${outputCoordinate(block.y,1)} ${outputCoordinate(block.z,2)} ${block.name}${encodeBlockStates(block.states)}`);
+          commands.push(`setblock ${outputCoordinate(block.x,0,exportSettings)} ${outputCoordinate(block.y,1,exportSettings)} ${outputCoordinate(block.z,2,exportSettings)} ${block.name}${encodeBlockStates(block.states)}`);
         }
       }
       index = end + 1;
     }
   }
-  const origin = [ui.originX.value || 0, ui.originY.value || 0, ui.originZ.value || 0];
   return [
     "# Generated by Bedrock Voxel Builder",
     `# Structure: ${structureName}`,
-    `# Workspace: ${currentSize.x} x ${currentSize.y} x ${currentSize.z}`,
-    `# Origin: ${origin.join(", ")}`,
+    `# Size: ${exportSettings.size.x} x ${exportSettings.size.y} x ${exportSettings.size.z}`,
+    `# Placement: ${exportSettings.placement.join(", ")} (${exportSettings.coordinateMode})`,
     "# Relative coordinates are anchored to the function execution position.",
     "", ...commands
   ].join("\n") + "\n";
@@ -2920,20 +2955,31 @@ function structureFileBaseName(resourceName) {
   const leaf = path.split("/").filter(Boolean).pop() || "structure";
   return leaf.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "structure";
 }
-async function exportStructure(format, resourceName) {
+async function exportStructure(format, resourceName, settings = {}) {
   const name = String(resourceName || "mystructure:untitled_structure");
   if (!placedBlocks.size) {
     return { ok: false, error: "Place at least one block before exporting a structure." };
   }
+  let exportSettings;
+  try {
+    exportSettings = normalizeStructureExportSettings(settings);
+  } catch (error) {
+    return { ok: false, error: error.message || "The structure export values are invalid." };
+  }
+  const selectedBlocks = [...placedBlocks.values()].filter((block) =>
+    isInsideStructureBounds(block, exportSettings.size));
+  if (!selectedBlocks.length) {
+    return { ok: false, error: "The selected size does not include any placed blocks. Increase the size values to include your build." };
+  }
   const baseName = structureFileBaseName(name);
   if (format === "function") {
     try {
-      const text = generateMcfunction(name);
+      const text = generateMcfunction(name, exportSettings);
       const fileName = baseName + ".mcfunction";
       saveBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), fileName);
       setStatus("Function file generated: " + fileName, "success");
-      setSummary(`${placedBlocks.size.toLocaleString()} blocks · .mcfunction ready`);
-      return { ok: true, fileName };
+      setSummary(`${selectedBlocks.length.toLocaleString()} selected blocks · .mcfunction ready`);
+      return { ok: true, fileName, blockCount: selectedBlocks.length, size: exportSettings.size, placement: exportSettings.placement };
     } catch (error) {
       const message = error.message || "Could not generate the function file.";
       setStatus(message, "error");
@@ -2943,12 +2989,12 @@ async function exportStructure(format, resourceName) {
   try {
     setStatus("Writing Bedrock structure NBT…");
     const nbt = await getNbtLibrary();
-    const bytes = nbt.writeUncompressed(buildMcstructureNbt(), "little");
+    const bytes = nbt.writeUncompressed(buildMcstructureNbt(exportSettings), "little");
     const fileName = baseName + ".mcstructure";
     saveBlob(new Blob([bytes], { type: "application/octet-stream" }), fileName);
     setStatus("Structure file generated: " + fileName, "success");
-    setSummary(`${placedBlocks.size.toLocaleString()} placed blocks · ${currentSize.x}×${currentSize.y}×${currentSize.z} structure`);
-    return { ok: true, fileName };
+    setSummary(`${selectedBlocks.length.toLocaleString()} selected blocks · ${exportSettings.size.x}×${exportSettings.size.y}×${exportSettings.size.z} structure`);
+    return { ok: true, fileName, blockCount: selectedBlocks.length, size: exportSettings.size, placement: exportSettings.placement };
   } catch (error) {
     const message = error.message || "Could not generate the structure file.";
     setStatus(message, "error");
@@ -3227,6 +3273,8 @@ window.BedrockBuilder = {
   getSaveData() {
     return {
       size: { ...currentSize },
+      maxDimension: MAX_WORKSPACE_DIMENSION,
+      maxVolume: MAX_STRUCTURE_VOLUME,
       coordinateMode: ui.coordinateMode.value === "absolute" ? "absolute" : "relative",
       origin: [Number(ui.originX.value) || 0, Number(ui.originY.value) || 0, Number(ui.originZ.value) || 0],
       blocks: [...placedBlocks.values()].map((record) => ({
@@ -3237,8 +3285,8 @@ window.BedrockBuilder = {
       }))
     };
   },
-  exportStructure(format, resourceName) {
-    return exportStructure(format, resourceName);
+  exportStructure(format, resourceName, settings = {}) {
+    return exportStructure(format, resourceName, settings);
   },
   createStructurePreview(canvas, options = {}) {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("A preview canvas is required.");
@@ -3265,52 +3313,14 @@ window.BedrockBuilder = {
     previewScene.add(fillLight);
 
     const previewBlocks = new THREE.Group();
-    for (const record of placedBlocks.values()) {
-      const blockGroup = new THREE.Group();
-      positionBlockGroup(blockGroup, record.x, record.y, record.z);
-      createBlockModel(blockGroup, record);
-      previewBlocks.add(blockGroup);
-    }
-    previewBlocks.position.y = -(currentSize.y * BLOCK_PIXELS / 2);
-    previewScene.add(previewBlocks);
-
     const boundaryGroup = new THREE.Group();
-    const halfX = currentSize.x * BLOCK_PIXELS / 2;
-    const halfY = currentSize.y * BLOCK_PIXELS / 2;
-    const halfZ = currentSize.z * BLOCK_PIXELS / 2;
-    const boundaryGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(
-      currentSize.x * BLOCK_PIXELS,
-      currentSize.y * BLOCK_PIXELS,
-      currentSize.z * BLOCK_PIXELS
-    ));
-    const boundaryMaterial = new THREE.LineBasicMaterial({
-      color: 0xe7edf2,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
-    const boundary = new THREE.LineSegments(boundaryGeometry, boundaryMaterial);
-    boundaryGroup.add(boundary);
-
-    const addAxis = (start, end, color) => {
-      const geometry = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(...start), new THREE.Vector3(...end)
-      ]);
-      const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
-      const axis = new THREE.Line(geometry, material);
-      boundaryGroup.add(axis);
-    };
-    addAxis([-halfX, -halfY, -halfZ], [halfX, -halfY, -halfZ], 0xe35b57);
-    addAxis([-halfX, -halfY, -halfZ], [-halfX, halfY, -halfZ], 0x65c978);
-    addAxis([-halfX, -halfY, -halfZ], [-halfX, -halfY, halfZ], 0x568fe8);
-    previewScene.add(boundaryGroup);
+    previewScene.add(previewBlocks, boundaryGroup);
 
     const width = Math.max(1, canvas.clientWidth || canvas.parentElement?.clientWidth || 480);
     const height = Math.max(1, canvas.clientHeight || canvas.parentElement?.clientHeight || 320);
     const previewCamera = new THREE.PerspectiveCamera(36, width / height, 1, 30000);
-    const maxDimension = Math.max(currentSize.x, currentSize.y, currentSize.z, 4) * BLOCK_PIXELS;
-    const distance = maxDimension * 2.15;
-    previewCamera.position.set(distance * 1.1, distance * 0.78, distance * 1.1);
+    const initialDistance = Math.max(currentSize.x, currentSize.y, currentSize.z, 4) * BLOCK_PIXELS * 2.15;
+    previewCamera.position.set(initialDistance * 1.1, initialDistance * 0.78, initialDistance * 1.1);
     previewCamera.lookAt(0, 0, 0);
 
     const previewControls = new OrbitControls(previewCamera, canvas);
@@ -3320,14 +3330,83 @@ window.BedrockBuilder = {
     previewControls.enablePan = false;
     previewControls.autoRotate = true;
     previewControls.autoRotateSpeed = 0.75;
-    previewControls.minDistance = Math.max(18, maxDimension * 0.58);
-    previewControls.maxDistance = maxDimension * 5;
+    previewControls.minDistance = Math.max(18, initialDistance * 0.58);
+    previewControls.maxDistance = initialDistance * 5;
     previewControls.update();
 
+    let previewSettings = normalizeStructureExportSettings(options.settings || {});
     let showBounds = options.showBoundingBox !== false;
-    boundaryGroup.visible = showBounds;
     let disposed = false;
     let animationFrame = 0;
+
+    const disposeBoundaryObjects = () => {
+      for (const child of boundaryGroup.children) {
+        child.geometry?.dispose?.();
+        if (Array.isArray(child.material)) child.material.forEach((material) => material.dispose?.());
+        else child.material?.dispose?.();
+      }
+      boundaryGroup.clear();
+    };
+
+    const rebuildPreviewGeometry = (reframeCamera = false) => {
+      if (disposed) return;
+      const size = previewSettings.size;
+      const previousSizeKey = rebuildPreviewGeometry.sizeKey;
+      const nextSizeKey = [size.x, size.y, size.z].join("x");
+      previewBlocks.clear();
+
+      for (const record of placedBlocks.values()) {
+        if (!isInsideStructureBounds(record, size)) continue;
+        const blockGroup = new THREE.Group();
+        blockGroup.scale.setScalar(BLOCK_PIXELS);
+        blockGroup.position.set(
+          (record.x - (size.x - 1) / 2) * BLOCK_PIXELS,
+          (record.y + 0.5 - size.y / 2) * BLOCK_PIXELS,
+          (record.z - (size.z - 1) / 2) * BLOCK_PIXELS
+        );
+        createBlockModel(blockGroup, record);
+        previewBlocks.add(blockGroup);
+      }
+
+      disposeBoundaryObjects();
+      const halfX = size.x * BLOCK_PIXELS / 2;
+      const halfY = size.y * BLOCK_PIXELS / 2;
+      const halfZ = size.z * BLOCK_PIXELS / 2;
+      const boundaryGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(
+        size.x * BLOCK_PIXELS, size.y * BLOCK_PIXELS, size.z * BLOCK_PIXELS
+      ));
+      const boundaryMaterial = new THREE.LineBasicMaterial({
+        color: 0xe7edf2, transparent: true, opacity: 0.72, depthWrite: false
+      });
+      boundaryGroup.add(new THREE.LineSegments(boundaryGeometry, boundaryMaterial));
+
+      const addAxis = (start, end, color) => {
+        const geometry = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(...start), new THREE.Vector3(...end)
+        ]);
+        const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95 });
+        boundaryGroup.add(new THREE.Line(geometry, material));
+      };
+      addAxis([-halfX, -halfY, -halfZ], [halfX, -halfY, -halfZ], 0xe35b57);
+      addAxis([-halfX, -halfY, -halfZ], [-halfX, halfY, -halfZ], 0x65c978);
+      addAxis([-halfX, -halfY, -halfZ], [-halfX, -halfY, halfZ], 0x568fe8);
+      boundaryGroup.visible = showBounds;
+
+      if (reframeCamera || previousSizeKey !== nextSizeKey) {
+        const direction = previewCamera.position.clone().sub(previewControls.target);
+        if (direction.lengthSq() < 0.001) direction.set(1.1, 0.78, 1.1);
+        direction.normalize();
+        const maxDimension = Math.max(size.x, size.y, size.z, 4) * BLOCK_PIXELS;
+        const distance = maxDimension * 2.15;
+        previewCamera.position.copy(direction.multiplyScalar(distance));
+        previewControls.minDistance = Math.max(18, maxDimension * 0.58);
+        previewControls.maxDistance = maxDimension * 5;
+        previewControls.update();
+      }
+      rebuildPreviewGeometry.sizeKey = nextSizeKey;
+    };
+
+    rebuildPreviewGeometry(true);
 
     const render = () => {
       if (disposed) return;
@@ -3354,20 +3433,20 @@ window.BedrockBuilder = {
         showBounds = Boolean(visible);
         boundaryGroup.visible = showBounds;
       },
+      updateSettings(settings) {
+        const nextSettings = normalizeStructureExportSettings(settings || {});
+        const previousSizeKey = [previewSettings.size.x, previewSettings.size.y, previewSettings.size.z].join("x");
+        const nextSizeKey = [nextSettings.size.x, nextSettings.size.y, nextSettings.size.z].join("x");
+        previewSettings = nextSettings;
+        if (previousSizeKey !== nextSizeKey) rebuildPreviewGeometry(false);
+      },
       dispose() {
         if (disposed) return;
         disposed = true;
         cancelAnimationFrame(animationFrame);
         resizeObserver.disconnect();
         previewControls.dispose();
-        boundaryGeometry.dispose();
-        boundaryMaterial.dispose();
-        boundaryGroup.children.forEach((child) => {
-          if (child.isLine && child.geometry !== boundaryGeometry) {
-            child.geometry.dispose();
-            child.material.dispose();
-          }
-        });
+        disposeBoundaryObjects();
         previewRenderer.dispose();
       }
     };

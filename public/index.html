@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./responsive.css">
   <link rel="stylesheet" href="./device-layout.css">
   <link rel="stylesheet" href="./custom-tools.css?v=60">
-  <link rel="stylesheet" href="./structure-export.css?v=1">
+  <link rel="stylesheet" href="./structure-export.css?v=2">
   <link rel="stylesheet" href="./footer-community.css">
   <script type="importmap">
     {
@@ -222,7 +222,7 @@
         <div class="structure-export-heading-copy">
           <span class="structure-export-eyebrow">MINECRAFT BEDROCK EDITION</span>
           <h2 id="structureExportTitle">Structure Block <span>· Save</span></h2>
-          <p>Name your build and inspect its bounds before exporting.</p>
+          <p>Edit the save dimensions and placement. The preview and both exports update together.</p>
         </div>
         <button id="closeStructureExport" class="structure-export-close" type="button" aria-label="Close structure export">×</button>
       </header>
@@ -236,18 +236,19 @@
           </label>
           <div class="structure-export-values">
             <div class="structure-axis-column">
-              <strong>SIZE</strong>
-              <label><i class="axis-x">X</i><output id="structureSizeX">16</output></label>
-              <label><i class="axis-y">Y</i><output id="structureSizeY">16</output></label>
-              <label><i class="axis-z">Z</i><output id="structureSizeZ">16</output></label>
+              <strong>SIZE · BLOCKS</strong>
+              <label><i class="axis-x">X</i><input id="structureSizeX" type="number" min="1" max="256" step="1" value="16" aria-label="Structure size X"></label>
+              <label><i class="axis-y">Y</i><input id="structureSizeY" type="number" min="1" max="256" step="1" value="16" aria-label="Structure size Y"></label>
+              <label><i class="axis-z">Z</i><input id="structureSizeZ" type="number" min="1" max="256" step="1" value="16" aria-label="Structure size Z"></label>
             </div>
             <div class="structure-axis-column">
-              <strong>ORIGIN</strong>
-              <label><i class="axis-x">X</i><output id="structureOriginX">0</output></label>
-              <label><i class="axis-y">Y</i><output id="structureOriginY">0</output></label>
-              <label><i class="axis-z">Z</i><output id="structureOriginZ">0</output></label>
+              <strong>PLACEMENT · XYZ</strong>
+              <label><i class="axis-x">X</i><input id="structureOriginX" type="number" min="-30000000" max="30000000" step="1" value="0" aria-label="Placement X"></label>
+              <label><i class="axis-y">Y</i><input id="structureOriginY" type="number" min="-30000000" max="30000000" step="1" value="0" aria-label="Placement Y"></label>
+              <label><i class="axis-z">Z</i><input id="structureOriginZ" type="number" min="-30000000" max="30000000" step="1" value="0" aria-label="Placement Z"></label>
             </div>
           </div>
+          <p class="structure-export-values-help">SIZE edits the saved boundary. PLACEMENT sets the destination coordinates used by both export formats.</p>
           <label class="structure-export-toggle">
             <input id="structureShowBounds" type="checkbox" checked>
             <span class="structure-toggle-track"></span>
@@ -273,7 +274,7 @@
           </div>
           <div class="structure-preview-foot">
             <span>BEDROCK SAVE MODE</span>
-            <span>BOUNDARY PREVIEW</span>
+            <span id="structurePreviewPlacement">RELATIVE · ~0 ~0 ~0</span>
           </div>
         </section>
       </div>
@@ -551,10 +552,10 @@
   </dialog>
 
   <script defer src="./catalog-fallback.js"></script>
-  <script type="module" src="./builder.js?v=71"></script>
+  <script type="module" src="./builder.js?v=72"></script>
   <script type="module" src="./custom-tools.js?v=59"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
-  <script type="module" src="./structure-export.js?v=1"></script>
+  <script type="module" src="./structure-export.js?v=2"></script>
   <script defer src="./visitor-tracker.js"></script>
   <script defer src="./block-icons.js"></script>
 </body>
