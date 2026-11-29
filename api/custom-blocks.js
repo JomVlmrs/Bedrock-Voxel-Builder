@@ -21,10 +21,17 @@ function textureObject(value) {
 
 async function clientBlock(row) {
   const keys = textureObject(row.texture_keys);
+  const version = encodeURIComponent(String(new Date(row.updated_at).getTime() || 0));
   const textureUrls = {};
-  await Promise.all(Object.entries(keys).map(async ([name, key]) => {
-    textureUrls[name] = await storage.url(key);
-  }));
+  for (const name of Object.keys(keys)) {
+    // Three.js TextureLoader requires CORS-enabled images. Storage URLs point
+    // to a private S3 origin without browser CORS headers, so use the
+    // same-origin texture proxy instead of exposing expiring S3 URLs.
+    textureUrls[name] =
+      '/api/custom-block-texture?blockId=' + encodeURIComponent(row.block_id) +
+      '&face=' + encodeURIComponent(name) +
+      '&v=' + version;
+  }
   return {
     id: row.block_id,
     name: row.block_name,

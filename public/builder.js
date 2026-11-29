@@ -1247,8 +1247,8 @@ function addCustomBlockGeometry(group, record) {
       const sideFace = ["north", "east", "south", "west"].includes(face);
       const faceTexture = textureUrls[face] ||
         (sideFace ? textureUrls.side : null) ||
-        (face === "up" ? textureUrls.top : null) ||
-        (face === "down" ? (textureUrls.bottom || textureUrls.up || textureUrls.top) : null);
+        (face === "up" ? (textureUrls.top || textureUrls.up) : null) ||
+        (face === "down" ? (textureUrls.bottom || textureUrls.down || textureUrls.up || textureUrls.top) : null);
       const url = faceTexture ||
         textureUrls[materialInstance] ||
         textureUrls[name] ||
