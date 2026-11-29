@@ -61,6 +61,7 @@ function waitForBuilder() {
 }
 function openTreeDialog() {
   if (!treeDialog.open) treeDialog.showModal();
+  loadCustomLibrary();
 }
 function openBlockDialog() {
   if (!blockDialog.open) blockDialog.showModal();
@@ -100,13 +101,74 @@ treeForm.querySelectorAll('input[type="range"]').forEach((input) => {
 });
 updateRangeLabels();
 
+let previousTreeSpecies = 'oak';
+function refreshTreeBlockOptions(preferred = {}) {
+  if (!builder?.getBlockOptions) return;
+  const options = builder.getBlockOptions();
+  const customBlocks = options.filter((entry) => entry.custom)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const vanillaBlocks = options.filter((entry) => !entry.custom)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const preset = treePresets[$('#treeSpecies').value] || treePresets.oak;
+
+  const fields = [
+    { select: $('#treeTrunkBlock'), key: 'trunk', fallback: preset.log },
+    { select: $('#treeLeavesBlock'), key: 'leaves', fallback: preset.leaves }
+  ];
+  for (const field of fields) {
+    const current = preferred[field.key] !== undefined
+      ? preferred[field.key]
+      : field.select.value;
+    const available = new Set(options.map((entry) => entry.id));
+    field.select.replaceChildren();
+    for (const [label, entries] of [
+      ['Saved custom blocks', customBlocks],
+      ['Minecraft blocks', vanillaBlocks]
+    ]) {
+      if (!entries.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = label;
+      for (const entry of entries) {
+        const option = document.createElement('option');
+        option.value = entry.id;
+        option.textContent = entry.name + ' · ' + entry.id;
+        group.append(option);
+      }
+      field.select.append(group);
+    }
+    const nextValue = available.has(current) ? current
+      : available.has(field.fallback) ? field.fallback
+      : options[0]?.id || '';
+    field.select.value = nextValue;
+    field.select.disabled = options.length === 0;
+  }
+}
+
+function applyTreeSpeciesPreset() {
+  const species = $('#treeSpecies').value;
+  const preset = treePresets[species];
+  const previous = treePresets[previousTreeSpecies] || treePresets.oak;
+  if (!preset) return;
+  const trunk = $('#treeTrunkBlock');
+  const leaves = $('#treeLeavesBlock');
+  const nextTrunk = trunk.value === previous.log ? preset.log : trunk.value;
+  const nextLeaves = leaves.value === previous.leaves ? preset.leaves : leaves.value;
+  $('#treeStyle').value = preset.style;
+  previousTreeSpecies = species;
+  refreshTreeBlockOptions({ trunk: nextTrunk, leaves: nextLeaves });
+}
+
 function addCell(map, id, x, y, z, name, states = {}) {
   const key = x + ',' + y + ',' + z;
-  if (!map.has(key)) map.set(key, { id, name: 'minecraft:' + id, x, y, z, states });
+  const canonicalName = String(id).includes(':') ? String(id) : 'minecraft:' + id;
+  if (!map.has(key)) map.set(key, { id, name: canonicalName, x, y, z, states });
 }
 function makeTree(options, workspace) {
   const preset = treePresets[options.species];
   if (!preset) throw new Error('Choose a supported tree species.');
+  const trunkBlock = String(options.trunkBlock || preset.log);
+  const leavesBlock = String(options.leavesBlock || preset.leaves);
+  if (!trunkBlock || !leavesBlock) throw new Error('Choose both a trunk block and a canopy block.');
   const height = options.height;
   const radius = options.radius;
   const centerX = Math.floor((workspace.x - 1) / 2);
@@ -126,7 +188,7 @@ function makeTree(options, workspace) {
   const offsets = trunkWidth === 2 ? [0, 1] : [0];
   for (let y = 0; y < height; y += 1) {
     for (const ox of offsets) for (const oz of offsets) {
-      addCell(cells, preset.log, centerX + ox, y, centerZ + oz, preset.log, { pillar_axis: 'y' });
+      addCell(cells, trunkBlock, centerX + ox, y, centerZ + oz, trunkBlock, { pillar_axis: 'y' });
     }
   }
 
@@ -141,14 +203,14 @@ function makeTree(options, workspace) {
       const x = centerX + Math.round(dx * step);
       const z = centerZ + Math.round(dz * step);
       const axis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z';
-      addCell(cells, preset.log, x, branchY + Math.floor(step / 3), z, preset.log, { pillar_axis: axis });
+      addCell(cells, trunkBlock, x, branchY + Math.floor(step / 3), z, trunkBlock, { pillar_axis: axis });
     }
   }
 
   if (options.species === 'mangrove') {
     for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       for (let step = 1; step <= 2; step += 1) {
-        addCell(cells, preset.log, centerX + dx * step, 0, centerZ + dz * step, preset.log,
+        addCell(cells, trunkBlock, centerX + dx * step, 0, centerZ + dz * step, trunkBlock,
           { pillar_axis: dx ? 'x' : 'z' });
       }
     }
@@ -182,7 +244,7 @@ function makeTree(options, workspace) {
         const y = canopyBase + layer;
         const z = centerZ + dz;
         if (!cells.has(x + ',' + y + ',' + z)) {
-          addCell(cells, preset.leaves, x, y, z, preset.leaves);
+          addCell(cells, leavesBlock, x, y, z, leavesBlock);
         }
       }
     }
@@ -190,7 +252,7 @@ function makeTree(options, workspace) {
 
   const tree = [...cells.values()];
   if (tree.length > 1800) throw new Error('This tree is too dense. Reduce its canopy size or height.');
-  return { tree, preset, centerX, centerZ };
+  return { tree, preset, trunkBlock, leavesBlock, centerX, centerZ };
 }
 
 treeForm.addEventListener('submit', async (event) => {
@@ -201,6 +263,8 @@ treeForm.addEventListener('submit', async (event) => {
     await waitForBuilder();
     const options = {
       species: $('#treeSpecies').value,
+      trunkBlock: $('#treeTrunkBlock').value,
+      leavesBlock: $('#treeLeavesBlock').value,
       style: $('#treeStyle').value,
       height: Number($('#treeHeight').value),
       radius: Number($('#treeRadius').value),
@@ -208,15 +272,29 @@ treeForm.addEventListener('submit', async (event) => {
       branches: Number($('#treeBranches').value),
       density: Number($('#treeDensity').value)
     };
+    const customSelections = [options.trunkBlock, options.leavesBlock]
+      .filter((id) => id && id.includes(':'));
+    if (customSelections.some((id) => !builder.hasCustomBlock(id))) {
+      await loadCustomLibrary();
+    }
+    if (!options.trunkBlock || !options.leavesBlock) {
+      throw new Error('Choose a trunk block and a canopy block before generating the tree.');
+    }
+    for (const id of customSelections) {
+      if (!builder.hasCustomBlock(id)) {
+        throw new Error('The saved custom block ' + id + ' could not be loaded. Refresh the custom block library and try again.');
+      }
+    }
     const workspace = builder.getWorkspace();
     const result = makeTree(options, workspace);
     const inserted = builder.addBlocks(result.tree);
     if (!inserted.ok) throw new Error(inserted.error || 'The tree could not be placed.');
-    const logCount = result.tree.filter((block) => block.id === result.preset.log).length;
+    const logCount = result.tree.filter((block) => block.id === result.trunkBlock).length;
     const leafCount = result.tree.length - logCount;
     setMessage(treeStatus,
       result.preset.label + ' tree placed at X ' + result.centerX + ', Z ' + result.centerZ +
-      ' · ' + result.tree.length + ' blocks (' + logCount + ' logs, ' + leafCount + ' leaves).'
+      ' · ' + result.tree.length + ' blocks (' + logCount + ' trunk/branch, ' + leafCount +
+      ' canopy) using ' + result.trunkBlock + ' and ' + result.leavesBlock + '.'
     );
     closeTreeDialog();
     if (window.matchMedia('(max-width: 900px)').matches) builder.setView('canvas');
@@ -226,10 +304,7 @@ treeForm.addEventListener('submit', async (event) => {
     treeButton.disabled = false;
   }
 });
-$('#treeSpecies').addEventListener('change', () => {
-  const preset = treePresets[$('#treeSpecies').value];
-  if (preset) $('#treeStyle').value = preset.style;
-});
+$('#treeSpecies').addEventListener('change', applyTreeSpeciesPreset);
 
 function validGeometry(model) {
   const geometry = model?.['minecraft:geometry']?.[0];
@@ -248,6 +323,7 @@ async function loadCustomLibrary() {
   $('#treeDimensions').textContent = 'Workspace ' + Object.values(builder.getWorkspace()).join(' × ');
   if (!customBlockApiAvailable) {
     renderLibrary([]);
+    refreshTreeBlockOptions();
     importButton.disabled = true;
     setMessage(libraryStatus, 'Saved custom blocks and uploads are available in the Hatchable-hosted app; GitHub Pages is a static mirror.');
     setMessage(importStatus, 'Open the Hatchable app to upload and sync custom block models and textures.');
@@ -264,9 +340,11 @@ async function loadCustomLibrary() {
     if (!response.ok) throw new Error(payload.error || 'Could not load the custom block library.');
     for (const block of payload.blocks || []) registerLibraryBlock(block);
     renderLibrary(payload.blocks || []);
+    refreshTreeBlockOptions();
     setMessage(libraryStatus, (payload.blocks || []).length + ' saved custom block(s) available.');
   } catch (error) {
     renderLibrary([]);
+    refreshTreeBlockOptions();
     setMessage(libraryStatus, error.message || 'Custom block library is unavailable.', true);
   }
 }
@@ -326,21 +404,43 @@ function renderLibrary(blocks) {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'custom-delete';
-    remove.textContent = 'Remove';
+    remove.textContent = 'Delete';
     const placed = builder.getPlacedCount(block.id);
     remove.disabled = placed > 0;
-    remove.title = placed ? 'Remove placed instances from the workspace first.' : 'Delete this stored custom block';
+    remove.title = placed
+      ? 'Remove the ' + placed + ' placed instance(s) from the workspace before deleting this saved block.'
+      : 'Delete this block from the saved library and catalogue';
     remove.addEventListener('click', async () => {
-      if (!confirm('Delete ' + block.id + ' from the saved custom block library?')) return;
+      const currentPlaced = builder.getPlacedCount(block.id);
+      if (currentPlaced > 0) {
+        remove.disabled = true;
+        remove.title = 'Remove the placed instances from the workspace first.';
+        setMessage(libraryStatus,
+          block.name + ' is still used by ' + currentPlaced + ' placed block(s). Remove those instances before deleting it.',
+          true
+        );
+        return;
+      }
+      if (!confirm('Delete ' + block.name + ' (' + block.id + ') from the saved custom block library and block catalogue?')) return;
       remove.disabled = true;
+      use.disabled = true;
       try {
+        // Remove it locally first so it cannot be selected or placed while the
+        // storage deletion is in flight. Restore it if the server rejects it.
+        if (!builder.removeCustomBlock(block.id)) {
+          throw new Error('This block is now in use. Remove its placed instances first.');
+        }
+        refreshTreeBlockOptions();
         const response = await fetch(customBlockApiUrl + '?id=' + encodeURIComponent(block.id), { method: 'DELETE' });
-        if (!response.ok) throw new Error('Could not remove this custom block.');
-        builder.removeCustomBlock(block.id);
-        loadCustomLibrary();
+        if (!response.ok) throw new Error('Could not delete this custom block from the saved library.');
+        await loadCustomLibrary();
+        setMessage(libraryStatus, block.name + ' was deleted from the saved custom block library.');
       } catch (error) {
-        setMessage(libraryStatus, error.message, true);
-        remove.disabled = false;
+        if (!builder.hasCustomBlock(block.id)) registerLibraryBlock(block);
+        refreshTreeBlockOptions();
+        setMessage(libraryStatus, error.message || 'The custom block could not be deleted.', true);
+        remove.disabled = builder.getPlacedCount(block.id) > 0;
+        use.disabled = false;
       }
     });
     item.append(thumb, copy, use, remove);

@@ -209,6 +209,10 @@
 .custom-library-copy small { display: block; margin-top: 3px; color: #83998f; font: 9px "IBM Plex Mono", monospace; overflow-wrap: anywhere; }
 .custom-library-item button { min-height: 34px; border: 1px solid #526b60; border-radius: 6px; padding: 5px 8px; background: #25372f; color: #d2e5db; font-size: 10px; cursor: pointer; }
 .custom-library-item button:disabled { opacity: .4; cursor: not-allowed; }
+.custom-library-item .custom-delete { border-color: #80554d; background: #3b2825; color: #f0bdb2; }
+.custom-library-item .custom-delete:hover:not(:disabled) { background: #59352f; }
+.tree-material-grid { align-items: start; }
+.tree-material-grid .custom-field { align-content: start; }
 .custom-library-empty { padding: 13px; border: 1px dashed #425b50; border-radius: 8px; color: #8da398; text-align: center; font-size: 11px; line-height: 1.5; }
 .custom-tools-footer { padding: 10px 18px; border-top: 1px solid #344842; color: #84998f; font-size: 10px; line-height: 1.5; }
 @media (max-width: 720px) {

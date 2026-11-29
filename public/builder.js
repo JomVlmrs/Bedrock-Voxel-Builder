@@ -3158,6 +3158,15 @@ window.BedrockBuilder = {
   getPlacedCount(id) {
     return countPlacedForBlock(id);
   },
+  getBlockOptions() {
+    return catalog
+      .filter((entry) => entry.model !== "empty")
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.displayName || entry.name || entry.id,
+        custom: entry.custom === true
+      }));
+  },
   hasCustomBlock(id) {
     return customBlockDefinitions.has(String(id || "").trim().toLowerCase());
   },
@@ -3309,6 +3318,9 @@ window.BedrockBuilder = {
     for (const block of blocks) {
       const entry = catalog.find((item) => item.id === block.id);
       if (!entry) return { ok: false, error: "A generated block is not present in the catalogue: " + block.id };
+      if (entry.custom && !customBlockDefinitions.has(entry.customModelKey || entry.id)) {
+        return { ok: false, error: "The saved custom block model is not loaded: " + block.id + ". Refresh the custom block library and try again." };
+      }
       const { x, y, z } = block;
       if (![x, y, z].every(Number.isInteger) || !isInsideWorkspace(x, y, z)) {
         return { ok: false, error: "The generated structure extends outside the workspace. Increase its dimensions or reduce its size." };

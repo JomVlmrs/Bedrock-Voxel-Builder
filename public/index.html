@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./responsive.css">
   <link rel="stylesheet" href="./device-layout.css">
-  <link rel="stylesheet" href="./custom-tools.css?v=59">
+  <link rel="stylesheet" href="./custom-tools.css?v=60">
   <link rel="stylesheet" href="./footer-community.css">
   <script type="importmap">
     {
@@ -265,14 +265,14 @@
       <header class="custom-tools-header">
         <div>
           <h2 id="treeGeneratorTitle">Tree Generator</h2>
-          <p>Configure a tree and place its editable vanilla blocks in your workspace.</p>
+          <p>Choose vanilla or saved custom blocks, shape the tree, and place every part in your workspace.</p>
         </div>
         <button id="closeTreeGenerator" class="custom-tools-close" type="button" aria-label="Close tree generator">×</button>
       </header>
       <div class="custom-tools-content">
         <section class="custom-tool-card" aria-labelledby="treeToolTitle">
           <h3 id="treeToolTitle">Tree structure generator</h3>
-          <p class="custom-tool-lead">Build a complete tree from vanilla log and leaf blocks. The tree is placed at the centre of your current workspace.</p>
+          <p class="custom-tool-lead">Start with a species preset, then choose any vanilla or saved custom block for the trunk, branches, and canopy. The tree is placed at the centre of your workspace.</p>
           <form id="treeGeneratorForm" class="custom-tool-form">
             <label class="custom-field">
               <span>Tree species</span>
@@ -288,6 +288,22 @@
                 <option value="pale_oak">Pale oak</option>
               </select>
             </label>
+            <div class="custom-form-grid tree-material-grid">
+              <label class="custom-field">
+                <span>Trunk and branch block</span>
+                <select id="treeTrunkBlock" aria-label="Tree trunk and branch block">
+                  <option value="">Loading blocks…</option>
+                </select>
+                <small class="custom-help">Choose any vanilla block or saved custom block for the wood.</small>
+              </label>
+              <label class="custom-field">
+                <span>Leaves and canopy block</span>
+                <select id="treeLeavesBlock" aria-label="Tree leaves and canopy block">
+                  <option value="">Loading blocks…</option>
+                </select>
+                <small class="custom-help">Choose the block used to build the tree canopy.</small>
+              </label>
+            </div>
             <label class="custom-field">
               <span>Canopy shape</span>
               <select id="treeStyle">
@@ -327,14 +343,14 @@
             <p id="treeStatus" class="custom-status" role="status">Choose a species and adjust the shape.</p>
           </form>
           <div class="custom-tree-summary">
-            <div><strong>Placed as real Bedrock blocks</strong><span>Trunk, branch directions and leaves remain individually editable and exportable.</span></div>
+            <div><strong>Placed as real editor blocks</strong><span>Trunk, branches, and canopy remain individually editable and exportable, including custom models.</span></div>
             <div class="custom-tree-mark" aria-hidden="true">♣</div>
           </div>
         </section>
 
         <!-- Custom block importer moved into its own dialog below. -->
       </div>
-      <footer class="custom-tools-footer">Tree parts are placed as real vanilla blocks. You can edit and export the trunk, branches and leaves individually.</footer>
+      <footer class="custom-tools-footer">Tree parts are placed as real editable blocks, including saved custom models. You can edit and export the trunk, branches, and canopy individually.</footer>
     </div>
   </dialog>
 
@@ -463,8 +479,8 @@
   </dialog>
 
   <script defer src="./catalog-fallback.js"></script>
-  <script type="module" src="./builder.js?v=68"></script>
-  <script type="module" src="./custom-tools.js?v=58"></script>
+  <script type="module" src="./builder.js?v=69"></script>
+  <script type="module" src="./custom-tools.js?v=59"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
   <script defer src="./visitor-tracker.js"></script>
   <script defer src="./block-icons.js"></script>
