@@ -3526,8 +3526,12 @@ window.BedrockBuilder = {
       model: "custom",
       custom: true,
       customModelKey: id,
-      shapeClass: "partial",
-      shapeLabel: modelMetadata.source === "vanilla" ? "Vanilla · " + vanillaModelLabel : "Custom model",
+      shapeClass: modelMetadata.source === "texture" ? "solid" : "partial",
+      shapeLabel: modelMetadata.source === "texture"
+        ? "Full cube"
+        : modelMetadata.source === "vanilla"
+          ? "Vanilla · " + vanillaModelLabel
+          : "Custom model",
       textureUrl: block.textureUrls["*"] || Object.values(block.textureUrls)[0] || null,
       textureUrls: block.textureUrls,
       renderMode: block.renderMode || "cutout",
