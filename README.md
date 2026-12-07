@@ -15,6 +15,7 @@ This website was created with the assistance of AI. Its features and content are
 - Account sign-in with email one-time verification codes and optional device passkeys. Authentication is managed by Hatchable; this app does not use password-based sign-in.
 - Optional plan upgrades through PayPal. Checkout is handled by server-side Hatchable routes.
 - Custom block tools and a shared community visit counter / active-tab indicator.
+- **Quick texture-only custom blocks:** enter a namespaced ID and display name, choose one PNG/JPG/WebP texture, and the editor automatically creates a solid full-cube block without requiring a `.geo.json` upload or an extra Import click. The block is saved locally for offline use; online library sync is available on the Hatchable-hosted app.
 
 Join the [Bedrock Voxel Builder Discord](https://discord.gg/eEMvsrwwGW) for development updates and announcements.
 
