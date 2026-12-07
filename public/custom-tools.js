@@ -13,6 +13,199 @@ let builder = null;
 // GitHub Pages is a static host; persisted custom-block uploads need Hatchable's API.
 const customBlockApiAvailable = !/\.github\.io$/i.test(location.hostname);
 const customBlockApiUrl = "/api/custom-blocks";
+const replaceTextureInput = $('#replaceCustomBlockTexture');
+const OFFLINE_DB_NAME = 'bedrock-voxel-builder-local';
+const OFFLINE_DB_VERSION = 1;
+let offlineDbPromise = null;
+let blockAwaitingTextureReplacement = null;
+const localBlockCache = new Map();
+const textureObjectUrls = new Map();
+let quickImportTimer = null;
+let importInProgress = false;
+
+function openOfflineDb() {
+  if (offlineDbPromise) return offlineDbPromise;
+  offlineDbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) {
+      reject(new Error('This browser does not support offline custom-block storage.'));
+      return;
+    }
+    const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('customBlocks')) {
+        db.createObjectStore('customBlocks', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Local block storage could not be opened.'));
+  });
+  return offlineDbPromise;
+}
+async function listLocalBlocks() {
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('customBlocks', 'readonly').objectStore('customBlocks').getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error('Local blocks could not be read.'));
+  });
+}
+async function getLocalBlock(id) {
+  if (localBlockCache.has(id)) return localBlockCache.get(id);
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('customBlocks', 'readonly').objectStore('customBlocks').get(id);
+    request.onsuccess = () => {
+      if (request.result) localBlockCache.set(id, request.result);
+      resolve(request.result || null);
+    };
+    request.onerror = () => reject(request.error || new Error('The local block could not be read.'));
+  });
+}
+async function saveLocalBlock(record) {
+  localBlockCache.set(record.id, record);
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('customBlocks', 'readwrite');
+    transaction.objectStore('customBlocks').put(record);
+    transaction.oncomplete = () => resolve(record);
+    transaction.onerror = () => reject(transaction.error || new Error('The block could not be saved on this device.'));
+    transaction.onabort = () => reject(transaction.error || new Error('The block save was interrupted.'));
+  });
+}
+async function deleteLocalBlock(id) {
+  localBlockCache.delete(id);
+  for (const [key, value] of textureObjectUrls.entries()) {
+    if (key.startsWith(id + ':')) {
+      URL.revokeObjectURL(value.url);
+      textureObjectUrls.delete(key);
+    }
+  }
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('customBlocks', 'readwrite');
+    transaction.objectStore('customBlocks').delete(id);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error || new Error('The local block could not be deleted.'));
+  });
+}
+function localClientBlock(record) {
+  const textureUrls = { ...(record.remoteUrls || {}) };
+  for (const [face, blob] of Object.entries(record.textures || {})) {
+    if (!(blob instanceof Blob)) continue;
+    const key = record.id + ':' + face;
+    const previous = textureObjectUrls.get(key);
+    let url;
+    if (previous?.blob === blob) {
+      url = previous.url;
+    } else {
+      if (previous?.url) URL.revokeObjectURL(previous.url);
+      url = URL.createObjectURL(blob);
+      textureObjectUrls.set(key, { blob, url });
+    }
+    textureUrls[face] = url;
+  }
+  return {
+    id: record.id,
+    name: record.name,
+    model: record.model,
+    textureUrls,
+    renderMode: record.renderMode || 'cutout',
+    updatedAt: record.updatedAt || record.serverUpdatedAt || null
+  };
+}
+function fileExtension(blob) {
+  const type = String(blob?.type || '').toLowerCase();
+  return type === 'image/jpeg' ? 'jpg' : type === 'image/webp' ? 'webp' : 'png';
+}
+function fileForFace(record, face) {
+  return record.textures?.[face] || null;
+}
+async function syncLocalBlock(record) {
+  if (!customBlockApiAvailable || !navigator.onLine) {
+    throw new Error('This block is saved on this device and will sync when the app is online.');
+  }
+  const formData = new FormData();
+  formData.append('blockId', record.id);
+  if (record.pendingAction === 'replace-texture') {
+    const texture = fileForFace(record, '*');
+    if (!texture) throw new Error('The replacement texture is missing from local storage.');
+    formData.append('action', 'replace-texture');
+    formData.append('textures', texture, 'all.' + fileExtension(texture));
+  } else {
+    formData.append('action', 'upsert');
+    formData.append('blockName', record.name);
+    formData.append('renderMode', record.renderMode || 'cutout');
+    formData.append('model', new Blob([JSON.stringify(record.model)], { type: 'application/json' }), 'custom-model.geo.json');
+    for (const [face, texture] of Object.entries(record.textures || {})) {
+      if (!(texture instanceof Blob)) continue;
+      const filename = (face === '*' ? 'all' : face) + '.' + fileExtension(texture);
+      formData.append('textures', texture, filename);
+    }
+  }
+  const response = await fetch(customBlockApiUrl, { method: 'POST', body: formData });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || 'The block could not be synced to the online library.');
+  record.remoteUrls = payload.block?.textureUrls || record.remoteUrls || {};
+  record.serverUpdatedAt = payload.block?.updatedAt || new Date().toISOString();
+  record.updatedAt = record.serverUpdatedAt;
+  record.pendingSync = false;
+  record.pendingAction = null;
+  await saveLocalBlock(record);
+  return payload.block;
+}
+async function cacheRemoteBlockTextures(block, existingRecord) {
+  const textureUrls = block.textureUrls || {};
+  const textures = {};
+  for (const [face, url] of Object.entries(textureUrls)) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Could not save the ' + face + ' texture for offline use.');
+    textures[face] = await response.blob();
+  }
+  const record = {
+    ...(existingRecord || {}),
+    id: block.id,
+    name: block.name,
+    model: block.model,
+    renderMode: block.renderMode || 'cutout',
+    remoteUrls: textureUrls,
+    textures,
+    updatedAt: block.updatedAt || new Date().toISOString(),
+    serverUpdatedAt: block.updatedAt || null,
+    pendingSync: false,
+    pendingAction: null
+  };
+  await saveLocalBlock(record);
+  return record;
+}
+async function ensureBlockCached(block) {
+  let record = await getLocalBlock(block.id);
+  if (!record || record.serverUpdatedAt !== block.updatedAt && !record.pendingSync) {
+    record = {
+      ...(record || {}),
+      id: block.id,
+      name: block.name,
+      model: block.model,
+      renderMode: block.renderMode || 'cutout',
+      remoteUrls: block.textureUrls || {},
+      textures: {},
+      updatedAt: block.updatedAt || new Date().toISOString(),
+      serverUpdatedAt: block.updatedAt || null,
+      pendingSync: false,
+      pendingAction: null
+    };
+  }
+  if (!Object.keys(record.textures || {}).length) {
+    if (!Object.keys(record.remoteUrls || {}).length) throw new Error('This block has no texture data saved on this device yet.');
+    record = await cacheRemoteBlockTextures(block, record);
+  } else {
+    record.remoteUrls = block.textureUrls || record.remoteUrls || {};
+    await saveLocalBlock(record);
+  }
+  const hydrated = localClientBlock(record);
+  registerLibraryBlock(hydrated);
+  return hydrated;
+}
 
 const treePresets = {
   oak: { log: 'oak_log', leaves: 'oak_leaves', style: 'round', label: 'Oak' },
@@ -321,31 +514,91 @@ function registerLibraryBlock(block) {
 async function loadCustomLibrary() {
   await waitForBuilder();
   $('#treeDimensions').textContent = 'Workspace ' + Object.values(builder.getWorkspace()).join(' × ');
+  importButton.disabled = false;
+  const merged = new Map();
+
+  try {
+    const localBlocks = await listLocalBlocks();
+    for (const record of localBlocks) {
+      localBlockCache.set(record.id, record);
+      const hydrated = localClientBlock(record);
+      if (registerLibraryBlock(hydrated)) merged.set(record.id, record);
+    }
+  } catch (error) {
+    setMessage(libraryStatus, error.message || 'Local offline storage is unavailable.', true);
+  }
+  renderLibrary([...merged.values()].map(localClientBlock));
+  refreshTreeBlockOptions();
+
   if (!customBlockApiAvailable) {
-    renderLibrary([]);
-    refreshTreeBlockOptions();
-    importButton.disabled = true;
-    setMessage(libraryStatus, 'Saved custom blocks and uploads are available in the Hatchable-hosted app; GitHub Pages is a static mirror.');
-    setMessage(importStatus, 'Open the Hatchable app to upload and sync custom block models and textures.');
+    setMessage(libraryStatus, merged.size
+      ? merged.size + ' block(s) available from this device. Online sync is available in the Hatchable-hosted app.'
+      : 'No local custom blocks yet. Open the Hatchable-hosted app once to sync your library.');
     return;
   }
-  importButton.disabled = false;
-  setMessage(libraryStatus, 'Loading your saved custom blocks…');
+  if (!navigator.onLine) {
+    setMessage(libraryStatus, merged.size
+      ? 'Offline mode · ' + merged.size + ' locally saved custom block(s) ready.'
+      : 'Offline mode · no custom blocks have been saved on this device yet.');
+    return;
+  }
+
+  setMessage(libraryStatus, 'Checking the online library and syncing local changes…');
   try {
     const response = await fetch(customBlockApiUrl);
     if (response.status === 401 || response.status === 403) {
-      throw new Error('Sign in as the project owner to sync custom blocks.');
+      throw new Error('Sign in as the project owner to sync. Locally saved blocks remain available on this device.');
     }
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Could not load the custom block library.');
-    for (const block of payload.blocks || []) registerLibraryBlock(block);
-    renderLibrary(payload.blocks || []);
+
+    for (const block of payload.blocks || []) {
+      let record = merged.get(block.id);
+      if (record?.pendingSync) continue;
+      const changed = !record || (block.updatedAt && record.serverUpdatedAt !== block.updatedAt);
+      record = {
+        ...(record || {}),
+        id: block.id,
+        name: block.name,
+        model: block.model,
+        renderMode: block.renderMode || 'cutout',
+        remoteUrls: block.textureUrls || {},
+        textures: changed ? {} : (record.textures || {}),
+        updatedAt: block.updatedAt || new Date().toISOString(),
+        serverUpdatedAt: block.updatedAt || null,
+        pendingSync: false,
+        pendingAction: null
+      };
+      await saveLocalBlock(record);
+      merged.set(block.id, record);
+      registerLibraryBlock(localClientBlock(record));
+    }
+
+    let synced = 0;
+    let waiting = 0;
+    for (const record of merged.values()) {
+      if (!record.pendingSync) continue;
+      try {
+        await syncLocalBlock(record);
+        registerLibraryBlock(localClientBlock(record));
+        synced += 1;
+      } catch (error) {
+        waiting += 1;
+        console.warn('[BVB offline] A local custom block is waiting to sync:', record.id, error);
+      }
+    }
+
+    renderLibrary([...merged.values()].map(localClientBlock));
     refreshTreeBlockOptions();
-    setMessage(libraryStatus, (payload.blocks || []).length + ' saved custom block(s) available.');
+    const count = merged.size;
+    const syncNote = synced ? ' · ' + synced + ' local change(s) synced' : '';
+    const waitingNote = waiting ? ' · ' + waiting + ' waiting for account access or a connection' : '';
+    setMessage(libraryStatus, count + ' custom block(s) available' + syncNote + waitingNote + '.');
   } catch (error) {
-    renderLibrary([]);
+    renderLibrary([...merged.values()].map(localClientBlock));
     refreshTreeBlockOptions();
-    setMessage(libraryStatus, error.message || 'Custom block library is unavailable.', true);
+    setMessage(libraryStatus, (error.message || 'Online library unavailable.') +
+      (merged.size ? ' Local blocks are still available on this device.' : ''), true);
   }
 }
 function renderLibrary(blocks) {
@@ -374,7 +627,9 @@ function renderLibrary(blocks) {
     const modelDetails = document.createElement('small');
     const modelSourceLabel = modelMeta.source === 'vanilla'
       ? 'Model · ' + String(modelMeta.vanillaModelIdentifier || 'vanilla').replace(/^minecraft:geometry\./, '')
-      : 'Custom geometry';
+      : modelMeta.source === 'texture'
+        ? 'Texture-only · Full cube'
+        : 'Custom geometry';
     modelDetails.textContent = [
       modelSourceLabel,
       modelMeta.voxelShapeIdentifier ? 'Shape · ' + modelMeta.voxelShapeIdentifier : ''
@@ -383,23 +638,31 @@ function renderLibrary(blocks) {
     const use = document.createElement('button');
     use.type = 'button';
     use.textContent = 'Use block';
-    use.addEventListener('click', () => {
-      // The library is persisted server-side, while model definitions live in
-      // the builder's in-memory registry. Rehydrate a missing definition before
-      // selecting so a palette entry can never become a brush without geometry.
-      if (!builder.hasCustomBlock(block.id) && !registerLibraryBlock(block)) {
-        setMessage(libraryStatus, 'This custom block could not be loaded into the 3D editor. Refresh the library and try again.', true);
-        return;
-      }
-      if (!builder.selectBlock(block.id)) {
-        if (!registerLibraryBlock(block) || !builder.selectBlock(block.id)) {
-          setMessage(libraryStatus, 'This custom block could not be selected. Refresh the library and try again.', true);
-          return;
+    use.addEventListener('click', async () => {
+      use.disabled = true;
+      setMessage(libraryStatus, 'Preparing ' + block.name + ' and saving its textures for offline use…');
+      try {
+        await ensureBlockCached(block);
+        if (!builder.selectBlock(block.id)) {
+          throw new Error('This custom block could not be selected in the 3D editor.');
         }
+        closeBlockDialog();
+        setMessage(libraryStatus, block.name + ' is selected. Its model and textures are saved on this device for offline use.');
+        if (window.matchMedia('(max-width: 900px)').matches) builder.setView('canvas');
+      } catch (error) {
+        setMessage(libraryStatus, error.message || 'This custom block could not be prepared.', true);
+      } finally {
+        use.disabled = false;
       }
-      closeBlockDialog();
-      setMessage(libraryStatus, block.name + ' is selected. Click an empty cell in the 3D preview to place it.');
-      if (window.matchMedia('(max-width: 900px)').matches) builder.setView('canvas');
+    });
+    const replace = document.createElement('button');
+    replace.type = 'button';
+    replace.textContent = 'Replace texture';
+    replace.title = 'Replace the texture only. The saved geometry model and block identifier stay unchanged.';
+    replace.addEventListener('click', () => {
+      blockAwaitingTextureReplacement = block;
+      replaceTextureInput.value = '';
+      replaceTextureInput.click();
     });
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -433,6 +696,7 @@ function renderLibrary(blocks) {
         refreshTreeBlockOptions();
         const response = await fetch(customBlockApiUrl + '?id=' + encodeURIComponent(block.id), { method: 'DELETE' });
         if (!response.ok) throw new Error('Could not delete this custom block from the saved library.');
+        await deleteLocalBlock(block.id);
         await loadCustomLibrary();
         setMessage(libraryStatus, block.name + ' was deleted from the saved custom block library.');
       } catch (error) {
@@ -443,7 +707,7 @@ function renderLibrary(blocks) {
         use.disabled = false;
       }
     });
-    item.append(thumb, copy, use, remove);
+    item.append(thumb, copy, use, replace, remove);
     libraryList.append(item);
   }
 }
@@ -461,19 +725,57 @@ function updateTextureLayout() {
   $('#customBlockSideTexture').required = layout === 'log';
   $('#customBlockTopTexture').required = layout === 'log';
   $('#customBlockBottomTexture').required = false;
+  updateImportModeUI();
+  scheduleQuickTextureImport();
 }
 
 function selectedModelSource() {
-  return blockForm.querySelector('input[name="customModelSource"]:checked')?.value || 'custom';
+  return blockForm.querySelector('input[name="customModelSource"]:checked')?.value || 'texture';
+}
+
+function updateImportModeUI() {
+  const source = selectedModelSource();
+  const quickAllFaces = source === 'texture' && selectedTextureLayout() === 'all';
+  importButton.hidden = quickAllFaces;
+  importButton.textContent = source === 'texture'
+    ? 'Create textured block'
+    : source === 'vanilla'
+      ? 'Create block with vanilla model'
+      : 'Import custom block';
+  if (quickAllFaces && !importInProgress) {
+    setMessage(importStatus, 'Quick texture mode · enter the block ID and name, then choose one image. The full-cube block will be created automatically.');
+  } else if (source === 'texture' && !importInProgress) {
+    setMessage(importStatus, 'Texture-only blocks use one image on all six faces. Select “All faces” for automatic creation, or use Log-style and press Create textured block.');
+  }
+}
+
+function scheduleQuickTextureImport() {
+  clearTimeout(quickImportTimer);
+  if (importInProgress || selectedModelSource() !== 'texture' || selectedTextureLayout() !== 'all') return;
+  const blockId = $('#customBlockId').value.trim().toLowerCase();
+  const blockName = $('#customBlockName').value.trim();
+  const texture = $('#customBlockTexture').files?.[0];
+  if (!validateBlockId(blockId) || !blockName || !texture || !blockForm.checkValidity()) return;
+  quickImportTimer = setTimeout(() => {
+    if (importInProgress || selectedModelSource() !== 'texture' || selectedTextureLayout() !== 'all') return;
+    if (!blockForm.checkValidity()) return;
+    blockForm.requestSubmit();
+  }, 450);
 }
 
 function updateModelSource() {
-  const vanilla = selectedModelSource() === 'vanilla';
-  $('#customModelUploadField').hidden = vanilla;
+  const source = selectedModelSource();
+  const custom = source === 'custom';
+  const vanilla = source === 'vanilla';
+  $('#customModelUploadField').hidden = !custom;
   $('#customVanillaModelFields').hidden = !vanilla;
-  $('#customBlockModel').disabled = vanilla;
-  $('#customBlockModel').required = !vanilla;
+  $('#customBlockModel').disabled = !custom;
+  $('#customBlockModel').required = custom;
+  $('#customVanillaModel').disabled = !vanilla;
+  $('#customVoxelShape').disabled = !vanilla || !vanillaVoxelShapeRows.length;
   updateVanillaModelHelp();
+  updateImportModeUI();
+  scheduleQuickTextureImport();
 }
 
 function updateVanillaModelHelp() {
@@ -568,6 +870,9 @@ blockForm.querySelectorAll('input[name="customModelSource"]').forEach((input) =>
 });
 $('#customVanillaModel').addEventListener('change', updateVanillaModelHelp);
 $('#customVoxelShape').addEventListener('change', updateVoxelShapePreview);
+$('#customBlockId').addEventListener('input', scheduleQuickTextureImport);
+$('#customBlockName').addEventListener('input', scheduleQuickTextureImport);
+$('#customBlockTexture').addEventListener('change', scheduleQuickTextureImport);
 updateModelSource();
 loadVoxelShapeOptions();
 
@@ -589,19 +894,21 @@ function validateTextureFile(file, label, required = true) {
 
 blockForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (!customBlockApiAvailable) {
-    setMessage(importStatus, 'Custom block uploads require the Hatchable-hosted app. GitHub Pages is a static mirror.', true);
-    return;
-  }
+  clearTimeout(quickImportTimer);
+  if (importInProgress) return;
+  importInProgress = true;
   importButton.disabled = true;
-  setMessage(importStatus, 'Checking model and uploading assets…');
+  importButton.textContent = 'Creating…';
+  setMessage(importStatus, 'Creating the block and saving its files on this device…');
+  let blockId = '';
   try {
     await waitForBuilder();
-    const blockId = $('#customBlockId').value.trim().toLowerCase();
+    blockId = $('#customBlockId').value.trim().toLowerCase();
     const blockName = $('#customBlockName').value.trim();
     const modelSource = selectedModelSource();
     const modelFile = $('#customBlockModel').files[0];
     const vanillaModelIdentifier = $('#customVanillaModel').value;
+    const modelIdentifier = modelSource === 'texture' ? 'minecraft:geometry.full_block' : vanillaModelIdentifier;
     const voxelShapeIdentifier = modelSource === 'vanilla' ? ($('#customVoxelShape').value || null) : null;
     const layout = selectedTextureLayout();
     if (!validateBlockId(blockId)) throw new Error('Use a namespaced ID such as custom:ancient_oak.');
@@ -635,43 +942,136 @@ blockForm.addEventListener('submit', async (event) => {
       catch { throw new Error('The model file is not valid JSON.'); }
       if (!validGeometry(model)) throw new Error('Model must contain minecraft:geometry with at least one valid cube.');
     } else {
-      model = await createVanillaModel(vanillaModelIdentifier);
+      model = await createVanillaModel(modelIdentifier);
     }
     if (!validGeometry(model)) throw new Error('The selected model must contain minecraft:geometry with at least one valid cube.');
     if (model['minecraft:geometry'][0].bones.length > 128) throw new Error('The model has too many bones (128 maximum).');
     model._bedrockVoxelBuilder = {
       source: modelSource,
-      vanillaModelIdentifier: modelSource === 'vanilla' ? vanillaModelIdentifier : null,
+      vanillaModelIdentifier: modelSource === 'custom' ? null : modelIdentifier,
       voxelShapeIdentifier
     };
 
-    const formData = new FormData();
-    formData.append('blockId', blockId);
-    formData.append('blockName', blockName);
-    const modelBlob = new Blob([JSON.stringify(model)], { type: 'application/json' });
-    formData.append('model', modelBlob, modelSource === 'vanilla' ? 'vanilla-model.geo.json' : modelFile.name);
+    const textures = {};
     for (const entry of textureFiles) {
-      formData.append('textures', entry.file, entry.filename);
+      const face = entry.filename.slice(0, entry.filename.lastIndexOf('.')).toLowerCase();
+      textures[face === 'all' ? '*' : face] = entry.file;
     }
-    const response = await fetch(customBlockApiUrl, { method: 'POST', body: formData });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || 'The custom block upload failed.');
-    registerLibraryBlock(payload.block);
-    builder.selectBlock(payload.block.id);
+    const record = {
+      id: blockId,
+      name: blockName,
+      model,
+      renderMode: 'cutout',
+      remoteUrls: {},
+      textures,
+      updatedAt: new Date().toISOString(),
+      serverUpdatedAt: null,
+      pendingSync: true,
+      pendingAction: 'upsert'
+    };
+    await saveLocalBlock(record);
+    const localBlock = localClientBlock(record);
+    if (!registerLibraryBlock(localBlock)) {
+      throw new Error('The block files were saved, but the 3D editor could not register the model.');
+    }
+    if (!builder.selectBlock(blockId)) throw new Error('The block was saved locally but could not be selected.');
+
     blockForm.reset();
     updateModelSource();
     updateTextureLayout();
-    const modelLabel = modelSource === 'vanilla'
-      ? 'vanilla model ' + vanillaModelIdentifier
-      : 'imported custom geometry';
-    setMessage(importStatus, 'Saved and selected ' + payload.block.id + ' using ' + modelLabel + '. Its ' +
-      (layout === 'log' ? 'log-style face textures' : 'single all-face texture') +
-      ' are ready to use from the block palette.');
-    await loadCustomLibrary();
+    const modelLabel = modelSource === 'texture'
+      ? 'a texture-only full cube'
+      : modelSource === 'vanilla'
+        ? 'vanilla model ' + vanillaModelIdentifier
+        : 'imported custom geometry';
+    importStatus.dataset.blockId = blockId;
+    setMessage(importStatus, 'Created ' + blockId + ' using ' + modelLabel + '. It is ready in the editor and saved on this device for offline use.');
+
+    // The new block is already registered locally. Refresh the visible list from
+    // the in-memory cache instead of fetching and re-saving the entire online library.
+    const localBlocks = [...localBlockCache.values()].map(localClientBlock);
+    renderLibrary(localBlocks);
+    refreshTreeBlockOptions();
+    setMessage(libraryStatus, localBlocks.length + ' custom block(s) available on this device.');
+
+    // Online sync must not hold up creation or block the editor. A failed sync
+    // leaves the IndexedDB copy queued for the next online library refresh.
+    if (customBlockApiAvailable && navigator.onLine) {
+      syncLocalBlock(record).then(() => {
+        registerLibraryBlock(localClientBlock(record));
+        if (importStatus.dataset.blockId === blockId) {
+          setMessage(importStatus, 'Created ' + blockId + '. It is saved locally and synced to your online custom-block library.');
+        }
+        setMessage(libraryStatus, localBlocks.length + ' custom block(s) available · online sync complete.');
+      }).catch((error) => {
+        if (importStatus.dataset.blockId === blockId) {
+          setMessage(importStatus, 'Created ' + blockId + ' and saved it locally. Online sync is queued: ' + (error.message || 'account access or connection is unavailable.'));
+        }
+      });
+    } else if (customBlockApiAvailable) {
+      setMessage(importStatus, 'Created ' + blockId + '. It is saved locally and will sync when you are online.');
+    }
   } catch (error) {
     setMessage(importStatus, error.message || 'The custom block import failed.', true);
+    // Keep a manual retry option visible if automatic texture-only creation fails.
+    if (selectedModelSource() === 'texture' && selectedTextureLayout() === 'all') {
+      importButton.hidden = false;
+      importButton.textContent = 'Retry create textured block';
+    }
   } finally {
+    importInProgress = false;
     importButton.disabled = false;
+    if (!importButton.hidden) {
+      const source = selectedModelSource();
+      importButton.textContent = source === 'texture'
+        ? 'Create textured block'
+        : source === 'vanilla'
+          ? 'Create block with vanilla model'
+          : 'Import custom block';
+    }
+  }
+});
+
+replaceTextureInput.addEventListener('change', async () => {
+  const block = blockAwaitingTextureReplacement;
+  const file = replaceTextureInput.files?.[0];
+  blockAwaitingTextureReplacement = null;
+  if (!block || !file) return;
+  try {
+    validateTextureFile(file, 'replacement texture');
+    const existing = await getLocalBlock(block.id);
+    const record = {
+      ...(existing || {}),
+      id: block.id,
+      name: block.name,
+      model: block.model,
+      renderMode: block.renderMode || existing?.renderMode || 'cutout',
+      remoteUrls: {},
+      textures: { '*': file },
+      updatedAt: new Date().toISOString(),
+      serverUpdatedAt: existing?.serverUpdatedAt || block.updatedAt || null,
+      pendingSync: true,
+      pendingAction: existing?.serverUpdatedAt || block.updatedAt ? 'replace-texture' : 'upsert'
+    };
+    await saveLocalBlock(record);
+    registerLibraryBlock(localClientBlock(record));
+
+    let syncMessage = 'The new texture is saved locally and will sync when online.';
+    if (customBlockApiAvailable && navigator.onLine) {
+      try {
+        await syncLocalBlock(record);
+        registerLibraryBlock(localClientBlock(record));
+        syncMessage = 'The texture was synced to the online library.';
+      } catch (error) {
+        syncMessage = 'The texture is saved locally. Online sync is pending: ' + (error.message || 'connection or account access is unavailable.');
+      }
+    }
+    setMessage(importStatus, 'Replaced the texture for ' + block.id + '. The saved model and identifier were not changed. ' + syncMessage);
+    await loadCustomLibrary();
+  } catch (error) {
+    setMessage(importStatus, error.message || 'The texture could not be replaced.', true);
+  } finally {
+    replaceTextureInput.value = '';
   }
 });
 
