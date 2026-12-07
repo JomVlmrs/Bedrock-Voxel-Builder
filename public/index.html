@@ -8,9 +8,10 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./responsive.css">
   <link rel="stylesheet" href="./device-layout.css">
-  <link rel="stylesheet" href="./custom-tools.css?v=60">
+  <link rel="stylesheet" href="./custom-tools.css?v=62">
   <link rel="stylesheet" href="./structure-export.css?v=2">
   <link rel="stylesheet" href="./footer-community.css">
+  <link rel="stylesheet" href="./offline.css">
   <script type="importmap">
     {
       "imports": {
@@ -439,7 +440,7 @@
       <div class="custom-tools-content">
         <section class="custom-tool-card" aria-labelledby="blockImportTitle">
           <h3 id="blockImportTitle">Block details and textures</h3>
-          <p class="custom-tool-lead">Create a custom block with either an imported Bedrock geometry model or a built-in vanilla block model. Choose the texture layout separately.</p>
+          <p class="custom-tool-lead">Import a model and its texture once, then replace the texture later without uploading or changing the model. Blocks and texture files are saved on this device for offline editing and can sync to your library when online.</p>
           <form id="customBlockForm" class="custom-tool-form">
             <label class="custom-field">
               <span>Identifier · Block ID</span>
@@ -454,7 +455,11 @@
               <span>Model Source</span>
               <div class="texture-layout-choices" role="radiogroup" aria-label="Block model source">
                 <label class="texture-layout-choice">
-                  <input type="radio" name="customModelSource" value="custom" checked>
+                  <input type="radio" name="customModelSource" value="texture" checked>
+                  <span><strong>Texture only</strong><small>Instant full-cube block</small></span>
+                </label>
+                <label class="texture-layout-choice">
+                  <input type="radio" name="customModelSource" value="custom">
                   <span><strong>Custom model</strong><small>Import .geo.json</small></span>
                 </label>
                 <label class="texture-layout-choice">
@@ -462,6 +467,7 @@
                   <span><strong>Vanilla model</strong><small>Choose Bedrock geometry</small></span>
                 </label>
               </div>
+              <small class="custom-help">Texture only is the quick option: enter the ID and name, choose one texture, and the block is created automatically as a full cube. No model file or import button is needed.</small>
             </div>
             <div id="customModelUploadField">
               <label class="custom-field">
@@ -547,16 +553,18 @@
           </div>
         </section>
       </div>
-      <footer class="custom-tools-footer">Imported blocks are saved in your private Hatchable library and can be selected from the catalogue for placement in your structure.</footer>
+      <footer class="custom-tools-footer">Custom blocks are saved locally on this device first. When connected, they can sync to your private Hatchable library. Use “Replace texture” to change the image while keeping the saved model unchanged.</footer>
     </div>
   </dialog>
+  <input id="replaceCustomBlockTexture" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
 
   <script defer src="./catalog-fallback.js"></script>
-  <script type="module" src="./builder.js?v=72"></script>
-  <script type="module" src="./custom-tools.js?v=59"></script>
+  <script type="module" src="./builder.js?v=74"></script>
+  <script type="module" src="./custom-tools.js?v=61"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
   <script type="module" src="./structure-export.js?v=2"></script>
   <script defer src="./visitor-tracker.js"></script>
   <script defer src="./block-icons.js"></script>
+  <script defer src="./offline.js"></script>
 </body>
 </html>
