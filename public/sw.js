@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'bvb-shell-v2';
+const SHELL_CACHE = 'bvb-shell-v3';
 const DATA_CACHE = 'bvb-data-v1';
 const CDN_CACHE = 'bvb-cdn-v1';
 
@@ -8,7 +8,7 @@ const CORE_FILES = [
   '/custom-tools.css?v=62', '/structure-export.css?v=2',
   '/footer-community.css', '/offline.css',
   '/catalog-fallback.js', '/billing-client.js', '/bedrock-models.js',
-  '/builder.js?v=74', '/custom-tools.js?v=61',
+  '/builder.js?v=74', '/custom-tools.js?v=62',
   '/structure-saves.js?v=2', '/structure-export.js?v=2',
   '/visitor-tracker.js', '/block-icons.js', '/offline.js',
   '/data/sample-version.json', '/data/vanilla-blocks.json',
