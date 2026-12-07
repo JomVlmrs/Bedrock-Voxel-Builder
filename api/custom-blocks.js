@@ -24,9 +24,6 @@ async function clientBlock(row) {
   const version = encodeURIComponent(String(new Date(row.updated_at).getTime() || 0));
   const textureUrls = {};
   for (const name of Object.keys(keys)) {
-    // Three.js TextureLoader requires CORS-enabled images. Storage URLs point
-    // to a private S3 origin without browser CORS headers, so use the
-    // same-origin texture proxy instead of exposing expiring S3 URLs.
     textureUrls[name] =
       '/api/custom-block-texture?blockId=' + encodeURIComponent(row.block_id) +
       '&face=' + encodeURIComponent(name) +
@@ -44,7 +41,7 @@ async function clientBlock(row) {
 
 function safeTextureName(filename) {
   const base = String(filename || 'texture.png').split(/[\\/]/).pop();
-  return base.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 48) || 'texture';
+  return base.replace(/\\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 48) || 'texture';
 }
 
 function imageMatchesExtension(bytes, extension) {
@@ -63,6 +60,16 @@ function imageMatchesExtension(bytes, extension) {
   return false;
 }
 
+function validateTexture(file) {
+  const extension = String(file?.filename || '').split('.').pop().toLowerCase();
+  if (!IMAGE_TYPES[extension] || !file?.buffer?.length ||
+      file.buffer.length > MAX_TEXTURE_BYTES ||
+      !imageMatchesExtension(file.buffer, extension)) {
+    return null;
+  }
+  return { extension, contentType: IMAGE_TYPES[extension] };
+}
+
 export default async function (req, res) {
   try {
     if (req.method === 'GET') {
@@ -70,6 +77,7 @@ export default async function (req, res) {
         'SELECT block_id, block_name, model_json, texture_keys, render_mode, updated_at FROM custom_blocks ORDER BY updated_at DESC LIMIT 200'
       );
       const blocks = await Promise.all(result.rows.map(clientBlock));
+      res.setHeader('Cache-Control', 'private, max-age=120');
       return res.json({ blocks });
     }
 
@@ -84,12 +92,53 @@ export default async function (req, res) {
       return res.status(204).send('');
     }
 
+    const action = String(req.body?.action || 'upsert');
     const blockId = String(req.body?.blockId || '').trim().toLowerCase();
-    const blockName = String(req.body?.blockName || '').trim();
-    const renderMode = String(req.body?.renderMode || 'cutout');
     if (!/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(blockId) || blockId.length > 128) {
       return res.status(400).json({ error: 'Use a namespaced block ID, for example custom:ancient_oak.' });
     }
+
+    // Texture-only replacement intentionally leaves the model, display name,
+    // and render mode untouched. This is also the lightweight offline-sync path.
+    if (action === 'replace-texture') {
+      const textureFiles = (Array.isArray(req.files) ? req.files : [])
+        .filter((file) => file.field === 'textures');
+      if (textureFiles.length !== 1) {
+        return res.status(400).json({ error: 'Choose exactly one PNG, JPG, or WebP image to replace the block texture.' });
+      }
+      const file = textureFiles[0];
+      const valid = validateTexture(file);
+      if (!valid) {
+        return res.status(415).json({ error: 'Texture file contents must match a PNG, JPG, or WebP filename and be 5 MB or smaller.' });
+      }
+      const existing = await db.query(
+        'SELECT block_id, block_name, model_json, texture_keys, render_mode, updated_at FROM custom_blocks WHERE block_id = $1',
+        [blockId]
+      );
+      if (!existing.rows.length) return res.status(404).json({ error: 'Custom block not found. Import its model before replacing the texture.' });
+
+      const oldKeys = [...new Set(Object.values(textureObject(existing.rows[0].texture_keys)))];
+      const key = 'custom-blocks/' + crypto.randomUUID() + '.' + valid.extension;
+      await storage.put(key, file.buffer, valid.contentType);
+      try {
+        const saved = await db.query(
+          'UPDATE custom_blocks SET texture_keys = $2::jsonb, updated_at = now() WHERE block_id = $1 RETURNING block_id, block_name, model_json, texture_keys, render_mode, updated_at',
+          [blockId, JSON.stringify({ '*': key })]
+        );
+        await Promise.all(oldKeys.map((oldKey) => storage.del(oldKey).catch(() => null)));
+        return res.status(200).json({ block: await clientBlock(saved.rows[0]), textureOnly: true });
+      } catch (error) {
+        await storage.del(key).catch(() => null);
+        throw error;
+      }
+    }
+
+    if (action !== 'upsert') {
+      return res.status(400).json({ error: 'Choose a supported custom block import action.' });
+    }
+
+    const blockName = String(req.body?.blockName || '').trim();
+    const renderMode = String(req.body?.renderMode || 'cutout');
     if (!blockName || blockName.length > 80) {
       return res.status(400).json({ error: 'Block name is required and must be 80 characters or fewer.' });
     }
@@ -115,8 +164,7 @@ export default async function (req, res) {
       return res.status(400).json({ error: 'Texture filenames must have unique names so model materials can be matched.' });
     }
     for (const file of textureFiles) {
-      const extension = String(file.filename || '').split('.').pop().toLowerCase();
-      if (!IMAGE_TYPES[extension] || !imageMatchesExtension(file.buffer, extension)) {
+      if (!validateTexture(file)) {
         return res.status(415).json({ error: 'Texture file contents must match a PNG, JPG, or WebP filename.' });
       }
     }
@@ -151,14 +199,17 @@ export default async function (req, res) {
     const textureKeys = {};
     const uploadedKeys = [];
     try {
-      for (let index = 0; index < textureFiles.length; index += 1) {
-        const file = textureFiles[index];
-        const extension = String(file.filename).split('.').pop().toLowerCase();
-        const contentType = IMAGE_TYPES[extension];
+      const uploads = textureFiles.map((file) => {
+        const valid = validateTexture(file);
         const label = safeTextureName(file.filename);
-        const key = 'custom-blocks/' + crypto.randomUUID() + '.' + extension;
-        await storage.put(key, file.buffer, contentType);
+        const key = 'custom-blocks/' + crypto.randomUUID() + '.' + valid.extension;
         uploadedKeys.push(key);
+        return { file, valid, label, key };
+      });
+      await Promise.all(uploads.map(({ file, valid, key }) =>
+        storage.put(key, file.buffer, valid.contentType)
+      ));
+      for (const { label, key } of uploads) {
         if (!textureKeys[label]) textureKeys[label] = key;
         if (!textureKeys['*']) textureKeys['*'] = key;
       }
