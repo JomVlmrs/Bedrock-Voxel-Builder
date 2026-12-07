@@ -1,0 +1,22 @@
+.offline-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 25px;
+  border: 1px solid #4e7563;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #1e352b;
+  color: #b9efd0;
+  font: 700 9px/1.2 "IBM Plex Mono", monospace;
+  letter-spacing: .025em;
+  white-space: nowrap;
+}
+.offline-status[data-state="offline"] {
+  border-color: #8a7650;
+  background: #392f1e;
+  color: #f0d8a3;
+}
+@media (max-width: 720px) {
+  .offline-status { min-height: 22px; padding: 3px 7px; font-size: 8px; }
+}
