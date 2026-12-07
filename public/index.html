@@ -346,7 +346,7 @@
       <div class="custom-tools-content">
         <section class="custom-tool-card" aria-labelledby="treeToolTitle">
           <h3 id="treeToolTitle">Tree structure generator</h3>
-          <p class="custom-tool-lead">Choose a tree and its documented structure variant. Each preset builds the trunk and canopy in separate vertical layers, then adds species-specific branches or extra blocks where the reference documents them.</p>
+          <p class="custom-tool-lead">Choose one of the tree layouts documented in the Minecraft Fandom Tree/Structure article. Its numbered layers describe the complete tree height, with trunk and leaves sharing the same vertical levels.</p>
           <form id="treeGeneratorForm" class="custom-tool-form">
             <div class="custom-form-grid">
               <label class="custom-field">
@@ -358,10 +358,8 @@
                   <option value="jungle">Jungle</option>
                   <option value="acacia">Acacia</option>
                   <option value="dark_oak">Dark oak</option>
-                  <option value="azalea">Azalea</option>
-                  <option value="mangrove">Mangrove</option>
-                  <option value="cherry">Cherry</option>
-                  <option value="pale_oak">Pale oak</option>
+                  <option value="azalea" disabled>Azalea · no blueprint in article</option>
+                  <option value="mangrove" disabled>Mangrove · no blueprint in article</option>
                 </select>
               </label>
               <label class="custom-field">
@@ -370,7 +368,7 @@
               </label>
             </div>
             <p id="treeReferenceSummary" class="custom-help" aria-live="polite">Choose a species to load its layer blueprint and material reference.</p>
-            <p class="custom-help">Layer counts and material totals follow the linked reference. The editor reconstructs the voxel positions as editable blocks; Cherry is marked as an approximation because its blueprint is empty in the reference.</p>
+            <p class="custom-help">The article provides tree renders, grouped layer numbers, and material totals, but not exact X/Z coordinates for every block. The generator reconstructs those silhouettes as editable voxels and matches the documented default material totals. Optional shape controls change that source-based layout. <a href="https://minecraft.fandom.com/wiki/Tree/Structure" target="_blank" rel="noopener noreferrer">Open the original reference</a>.</p>
             <div class="custom-form-grid tree-material-grid">
               <label class="custom-field">
                 <span>Trunk and branch block</span>
@@ -387,7 +385,7 @@
                 <small class="custom-help">Choose the block used to build the tree canopy.</small>
               </label>
             </div>
-            <label class="custom-field">
+            <label class="custom-field" hidden>
               <span>Canopy shape</span>
               <select id="treeStyle">
                 <option value="round">Rounded crown</option>
@@ -573,7 +571,7 @@
 
   <script defer src="./catalog-fallback.js"></script>
   <script type="module" src="./builder.js?v=74"></script>
-  <script type="module" src="./custom-tools.js?v=62"></script>
+  <script type="module" src="./custom-tools.js?v=63"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
   <script type="module" src="./structure-export.js?v=2"></script>
   <script defer src="./visitor-tracker.js"></script>

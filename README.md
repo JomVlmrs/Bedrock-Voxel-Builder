@@ -10,7 +10,7 @@ This website was created with the assistance of AI. Its features and content are
 ## Features
 
 - 3D Bedrock structure editor with a searchable block catalogue and block-state controls.
-- **Reference-based tree generator:** build the documented Oak (Normal, Balloon, Swampland), Spruce (Normal, Matchstick, Lollipop), Birch, Jungle Tree/Bush, Acacia, Dark Oak, Azalea, Mangrove (Normal/Tall), and Pale Oak (Normal/Creaking) variants as individual editable blocks. Includes layer totals and documented materials such as Mangrove Roots, Vines, Propagule, Pale Hanging Moss, and Creaking Heart. Cherry is identified as an approximation because its structure blueprint is not supplied.
+- **Reference-based tree generator:** build the Oak (Normal, Balloon, Swampland), Spruce (Normal, Matchstick, Lollipop), Birch, Jungle (Tree and Bush), Acacia, and Dark Oak structures documented in the [Minecraft Fandom Tree/Structure reference](https://minecraft.fandom.com/wiki/Tree/Structure). Tree layouts are reconstructed from the article's pictures, numbered layer groups, and material totals as individual editable blocks. The article does not list exact X/Z coordinates, so these are source-based voxel reconstructions rather than a downloadable or byte-for-byte schematic.
 - Import and export structure files, with optimized rendering for larger builds.
 - Per-account saved structure library: save, reopen, update and delete structures.
 - Account sign-in with email one-time verification codes and optional device passkeys. Authentication is managed by Hatchable; this app does not use password-based sign-in.
@@ -42,7 +42,6 @@ PayPal credentials belong in the Hatchable project's Setup section, not in this 
 
 ## Tree structure reference
 
-- Original reference: https://minecraft.fandom.com/wiki/Tree/Structure
-- Expanded structure reference for Azalea, Mangrove, and Pale Oak layer details: https://minecraft.wiki/w/Tree/Structure
+- Source: https://minecraft.fandom.com/wiki/Tree/Structure
 
-The generator uses the reference's species variants, layer groupings, and listed material totals. Its grid positions are reconstructed as editable blocks; the Cherry blueprint remains an approximation because the reference section is empty.
+The article provides tree illustrations, numbered layer groupings, and material totals, but it does not publish exact per-block X/Z coordinates or a downloadable schematic. The generator reconstructs those source silhouettes as editable voxel blocks and uses the article's default material totals. Tree species without a published blueprint in this source are left unavailable instead of being filled in from a different reference.
