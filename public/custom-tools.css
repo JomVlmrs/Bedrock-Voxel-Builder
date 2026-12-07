@@ -186,6 +186,7 @@
 }
 .custom-tool-button:hover { background: #c4f2db; }
 .custom-tool-button:disabled { opacity: .5; cursor: wait; }
+#importCustomBlock[hidden] { display: none; }
 .custom-tool-button.secondary { border-color: #53685e; background: #293a33; color: #d4e5dc; }
 .custom-tool-button.danger { border-color: #76554e; background: #472f2c; color: #f2c5bb; }
 .custom-tree-summary {
@@ -200,7 +201,7 @@
 .custom-status.error { color: #f0a99e; }
 .custom-library { display: grid; gap: 7px; margin-top: 12px; }
 .custom-library-item {
-  display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 8px;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) repeat(3, auto); align-items: center; gap: 8px;
   min-width: 0; border: 1px solid #344940; border-radius: 8px; padding: 7px; background: #16211e;
 }
 .custom-library-thumb { width: 36px; height: 36px; object-fit: cover; image-rendering: pixelated; border-radius: 5px; background: #263a32; }
@@ -230,6 +231,6 @@
 }
 @media (max-width: 360px) {
   .custom-form-grid { grid-template-columns: minmax(0, 1fr); }
-  .custom-library-item { grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .custom-library-item { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
   .custom-library-item .custom-delete { grid-column: 2 / -1; justify-self: end; }
 }
