@@ -212,11 +212,55 @@ const treePresets = {
   spruce: { log: 'spruce_log', leaves: 'spruce_leaves', style: 'conical', label: 'Spruce' },
   birch: { log: 'birch_log', leaves: 'birch_leaves', style: 'round', label: 'Birch' },
   jungle: { log: 'jungle_log', leaves: 'jungle_leaves', style: 'broad', label: 'Jungle' },
-  acacia: { log: 'acacia_log', leaves: 'acacia_leaves', style: 'umbrella', label: 'Acacia' },
+  acacia: { log: 'acacia_log', leaves: 'acacia_leaves', style: 'broad', label: 'Acacia' },
   dark_oak: { log: 'dark_oak_log', leaves: 'dark_oak_leaves', style: 'broad', label: 'Dark oak' },
-  cherry: { log: 'cherry_log', leaves: 'cherry_leaves', style: 'round', label: 'Cherry' },
+  azalea: { log: 'oak_log', leaves: 'azalea_leaves', style: 'round', label: 'Azalea' },
   mangrove: { log: 'mangrove_log', leaves: 'mangrove_leaves', style: 'broad', label: 'Mangrove' },
-  pale_oak: { log: 'pale_oak_log', leaves: 'pale_oak_leaves', style: 'round', label: 'Pale oak' }
+  cherry: { log: 'cherry_log', leaves: 'cherry_leaves', style: 'round', label: 'Cherry' },
+  pale_oak: { log: 'pale_oak_log', leaves: 'pale_oak_leaves', style: 'broad', label: 'Pale oak' }
+};
+
+// The linked Tree/Structure reference documents the layer counts and material
+// totals below. The block positions are generated as editable voxels using the
+// same per-layer structure, with optional extras kept as individual blocks.
+const treeStructureVariants = {
+  oak: [
+    { id: 'normal', label: 'Normal', height: 5, layers: 6, radius: 3, trunkWidth: 1, branches: 0, leaves: 56, style: 'round', reference: '6 canopy layers · 5+ Oak Logs · 56+ Oak Leaves' },
+    { id: 'balloon', label: 'Balloon', height: 4, layers: 5, radius: 2, trunkWidth: 1, branches: 0, leaves: 25, style: 'round', reference: '5 canopy layers · 4 Oak Logs · 25 Oak Leaves' },
+    { id: 'swampland', label: 'Swampland', height: 5, layers: 6, radius: 4, trunkWidth: 1, branches: 0, leaves: 137, style: 'broad', reference: '6 canopy layers · 5+ Oak Logs · 137+ Oak Leaves' }
+  ],
+  spruce: [
+    { id: 'normal', label: 'Normal', height: 7, layers: 8, radius: 3, trunkWidth: 1, branches: 0, leaves: 97, style: 'conical', reference: '8 canopy layers · 7+ Spruce Logs · 97+ Spruce Leaves' },
+    { id: 'matchstick', label: 'Matchstick', height: 7, layers: 9, radius: 1, trunkWidth: 1, branches: 0, leaves: 10, style: 'matchstick', reference: '9 canopy layers · 7+ Spruce Logs · 10+ Spruce Leaves' },
+    { id: 'lollipop', label: 'Lollipop', height: 5, layers: 6, radius: 3, trunkWidth: 1, branches: 0, leaves: 37, style: 'lollipop', reference: '6 canopy layers · 5+ Spruce Logs · 37+ Spruce Leaves' }
+  ],
+  birch: [
+    { id: 'normal', label: 'Normal', height: 5, layers: 6, radius: 3, trunkWidth: 1, branches: 0, leaves: 57, style: 'round', reference: '5 grouped blueprint levels · 5+ Birch Logs · 57+ Birch Leaves' }
+  ],
+  jungle: [
+    { id: 'tree', label: 'Jungle Tree', height: 7, layers: 8, radius: 3, trunkWidth: 1, branches: 0, leaves: 49, style: 'broad', reference: '8 canopy layers · 7+ Jungle Logs · 49+ Jungle Leaves' },
+    { id: 'bush', label: 'Jungle Bush', height: 1, layers: 3, radius: 2, trunkWidth: 1, branches: 0, leaves: 30, style: 'bush', reference: '3 canopy layers · 1 Jungle Log · 25–34 Jungle Leaves (Bedrock)' }
+  ],
+  acacia: [
+    { id: 'normal', label: 'Acacia Tree', height: 9, layers: 8, radius: 3, trunkWidth: 1, branches: 0, leaves: 84, style: 'acacia', reference: '8 canopy layers · 9+ Acacia Logs · 84 Acacia Leaves' }
+  ],
+  dark_oak: [
+    { id: 'normal', label: 'Dark Oak Tree', height: 6, layers: 10, radius: 3, trunkWidth: 2, branches: 4, leaves: 79, style: 'broad', reference: '10 canopy layers · 24+ Dark Oak Logs (2×2 trunk) · 79 Dark Oak Leaves' }
+  ],
+  azalea: [
+    { id: 'normal', label: 'Azalea Tree', height: 6, layers: 7, radius: 3, trunkWidth: 1, branches: 2, leaves: 58, style: 'round', reference: '7 canopy layers · 6+ Oak Logs · 58+ Azalea Leaves' }
+  ],
+  mangrove: [
+    { id: 'normal', label: 'Normal', height: 10, layers: 12, radius: 4, trunkWidth: 1, branches: 4, leaves: 100, roots: 20, vines: 50, propagules: 1, style: 'broad', rootSpread: 5, reference: '12 canopy layers · 10+ Mangrove Logs · 20+ Mangrove Roots · 100+ Mangrove Leaves · 1+ Propagule · 50+ Vines' },
+    { id: 'tall', label: 'Tall', height: 15, layers: 18, radius: 4, trunkWidth: 1, branches: 4, leaves: 100, roots: 20, vines: 50, propagules: 1, style: 'broad', rootSpread: 5, reference: '18 canopy layers · tall Mangrove structure · roots, vines and propagule included' }
+  ],
+  cherry: [
+    { id: 'approximate', label: 'Natural (approximation)', height: 8, layers: 8, radius: 3, trunkWidth: 1, branches: 3, leaves: 64, style: 'round', reference: 'The Cherry Tree section has no layer blueprint or material totals in the linked reference; this is an editable visual approximation.' }
+  ],
+  pale_oak: [
+    { id: 'normal', label: 'Normal', height: 6, layers: 10, radius: 3, trunkWidth: 2, branches: 4, leaves: 79, moss: 7, style: 'broad', reference: '10 canopy layers · 24+ Pale Oak Logs (2×2 trunk) · 79 Pale Oak Leaves · 7 Pale Hanging Moss' },
+    { id: 'creaking', label: 'Creaking', height: 6, layers: 10, radius: 3, trunkWidth: 2, branches: 4, leaves: 79, moss: 7, creakingHeart: 1, style: 'broad', reference: '10 canopy layers · 24+ Pale Oak Logs · 79 Pale Oak Leaves · 7 Pale Hanging Moss · 1 Creaking Heart' }
+  ]
 };
 
 const vanillaModelAssets = {
@@ -337,6 +381,40 @@ function refreshTreeBlockOptions(preferred = {}) {
   }
 }
 
+function currentTreeVariant() {
+  const variants = treeStructureVariants[$('#treeSpecies').value] || [];
+  return variants.find((item) => item.id === $('#treeVariant').value) || variants[0] || null;
+}
+
+function refreshTreeVariantOptions(preferredId = '') {
+  const species = $('#treeSpecies').value;
+  const variants = treeStructureVariants[species] || [];
+  const select = $('#treeVariant');
+  const current = preferredId || select.value;
+  select.replaceChildren();
+  for (const variant of variants) {
+    const option = document.createElement('option');
+    option.value = variant.id;
+    option.textContent = variant.label;
+    select.append(option);
+  }
+  select.value = variants.some((item) => item.id === current) ? current : variants[0]?.id || '';
+  select.disabled = variants.length < 2;
+}
+
+function applyTreeVariantPreset() {
+  const variant = currentTreeVariant();
+  if (!variant) return;
+  $('#treeStyle').value = variant.style;
+  $('#treeHeight').value = variant.height;
+  $('#treeRadius').value = variant.radius;
+  $('#treeTrunkWidth').value = String(variant.trunkWidth);
+  $('#treeBranches').value = variant.branches;
+  $('#treeDensity').value = 1;
+  $('#treeReferenceSummary').textContent = variant.reference;
+  updateRangeLabels();
+}
+
 function applyTreeSpeciesPreset() {
   const species = $('#treeSpecies').value;
   const preset = treePresets[species];
@@ -346,52 +424,67 @@ function applyTreeSpeciesPreset() {
   const leaves = $('#treeLeavesBlock');
   const nextTrunk = trunk.value === previous.log ? preset.log : trunk.value;
   const nextLeaves = leaves.value === previous.leaves ? preset.leaves : leaves.value;
-  $('#treeStyle').value = preset.style;
   previousTreeSpecies = species;
   refreshTreeBlockOptions({ trunk: nextTrunk, leaves: nextLeaves });
+  refreshTreeVariantOptions();
+  applyTreeVariantPreset();
 }
+
+$('#treeVariant').addEventListener('change', applyTreeVariantPreset);
+refreshTreeVariantOptions();
+applyTreeVariantPreset();
 
 function addCell(map, id, x, y, z, name, states = {}) {
   const key = x + ',' + y + ',' + z;
   const canonicalName = String(id).includes(':') ? String(id) : 'minecraft:' + id;
   if (!map.has(key)) map.set(key, { id, name: canonicalName, x, y, z, states });
 }
-function makeTree(options, workspace) {
+function makeTree(options, workspace, availableBlocks = new Set()) {
   const preset = treePresets[options.species];
-  if (!preset) throw new Error('Choose a supported tree species.');
+  const variants = treeStructureVariants[options.species] || [];
+  const variant = variants.find((item) => item.id === options.variant) || variants[0];
+  if (!preset || !variant) throw new Error('Choose a supported tree species and structure variant.');
+
   const trunkBlock = String(options.trunkBlock || preset.log);
   const leavesBlock = String(options.leavesBlock || preset.leaves);
   if (!trunkBlock || !leavesBlock) throw new Error('Choose both a trunk block and a canopy block.');
-  const height = options.height;
-  const radius = options.radius;
-  const centerX = Math.floor((workspace.x - 1) / 2);
-  const centerZ = Math.floor((workspace.z - 1) / 2);
-  const canopyHeight = options.style === 'umbrella' ? 3 : options.style === 'conical' ? 5 : 4;
-  const spread = radius + (options.branches ? 1 : 0);
-  if (centerX - spread < 0 || centerX + spread >= workspace.x ||
-      centerZ - spread < 0 || centerZ + spread >= workspace.z) {
-    throw new Error('This tree is wider than the workspace. Increase X and Z or reduce canopy size.');
+
+  const height = Math.max(1, Number(options.height) || variant.height);
+  const layers = Math.max(1, Number(variant.layers) || 1);
+  const radius = Math.max(1, Number(options.radius) || variant.radius);
+  const centerX = Math.floor((workspace.x - (options.trunkWidth === 2 ? 2 : 1)) / 2);
+  const centerZ = Math.floor((workspace.z - (options.trunkWidth === 2 ? 2 : 1)) / 2);
+  const trunkWidth = Number(options.trunkWidth) === 2 ? 2 : 1;
+  const branchCount = Math.max(0, Number(options.branches) || 0);
+  const density = Math.min(1, Math.max(0.1, Number(options.density) || 1));
+  const style = options.style || variant.style;
+  const canopyTop = height - 1 + layers - 1;
+  const branchReach = branchCount ? Math.max(1, Math.floor(radius * 0.72)) : 0;
+  const spread = Math.max(radius + branchReach, Number(variant.rootSpread) || 0, trunkWidth - 1);
+  if (centerX - spread < 0 || centerX + trunkWidth - 1 + spread >= workspace.x ||
+      centerZ - spread < 0 || centerZ + trunkWidth - 1 + spread >= workspace.z) {
+    throw new Error('This tree is wider than the workspace. Increase X and Z or reduce its canopy radius.');
   }
-  if (height + canopyHeight >= workspace.y) {
-    throw new Error('This tree is taller than the workspace. Increase Y or reduce trunk height.');
+  if (canopyTop >= workspace.y) {
+    throw new Error('This tree is taller than the workspace. Increase Y or choose a shorter structure variant.');
   }
 
   const cells = new Map();
-  const trunkWidth = options.trunkWidth;
-  const offsets = trunkWidth === 2 ? [0, 1] : [0];
+  const trunkOffsets = trunkWidth === 2 ? [0, 1] : [0];
   for (let y = 0; y < height; y += 1) {
-    for (const ox of offsets) for (const oz of offsets) {
-      addCell(cells, trunkBlock, centerX + ox, y, centerZ + oz, trunkBlock, { pillar_axis: 'y' });
+    const drift = style === 'acacia' ? Math.floor(y / 3) : 0;
+    for (const ox of trunkOffsets) for (const oz of trunkOffsets) {
+      addCell(cells, trunkBlock, centerX + drift + ox, y, centerZ + oz, trunkBlock, { pillar_axis: 'y' });
     }
   }
 
-  const branchCount = options.branches;
+  // Branching species use horizontal/diagonal log runs connected to the trunk.
   for (let index = 0; index < branchCount; index += 1) {
     const angle = (Math.PI * 2 * index) / Math.max(1, branchCount) + 0.22;
     const dx = Math.round(Math.cos(angle));
     const dz = Math.round(Math.sin(angle));
     const length = Math.max(1, Math.floor(radius * 0.72));
-    const branchY = Math.max(2, height - 2 - (index % 2));
+    const branchY = Math.max(1, height - 2 - (index % 2));
     for (let step = 1; step <= length; step += 1) {
       const x = centerX + Math.round(dx * step);
       const z = centerZ + Math.round(dz * step);
@@ -400,62 +493,183 @@ function makeTree(options, workspace) {
     }
   }
 
-  if (options.species === 'mangrove') {
-    for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      for (let step = 1; step <= 2; step += 1) {
-        addCell(cells, trunkBlock, centerX + dx * step, 0, centerZ + dz * step, trunkBlock,
-          { pillar_axis: dx ? 'x' : 'z' });
-      }
-    }
-  }
+  // Build candidate leaf positions for every documented blueprint layer.
+  const layerCandidates = [];
+  const effectiveRadius = Math.max(radius, Math.ceil(Math.sqrt((variant.leaves || 60) / Math.max(2, layers * 2.1))));
+  for (let layer = 0; layer < layers; layer += 1) {
+    const t = layers <= 1 ? 0.5 : layer / (layers - 1);
+    let rx = effectiveRadius;
+    let rz = effectiveRadius;
 
-  const canopyBase = height - 1;
-  for (let layer = 0; layer < canopyHeight; layer += 1) {
-    let rx = radius;
-    let rz = radius;
-    if (options.style === 'conical') {
-      rx = rz = Math.max(1, radius * (1 - layer / canopyHeight));
-    } else if (options.style === 'umbrella') {
-      rx = radius;
-      rz = Math.max(2, radius * 0.82);
-    } else if (options.style === 'broad') {
-      rx = radius * 1.08;
-      rz = radius;
+    if (style === 'conical') {
+      const profile = 0.22 + 0.88 * (1 - t);
+      rx = rz = Math.max(1, effectiveRadius * profile);
+    } else if (style === 'matchstick') {
+      rx = rz = layer < layers - 3 ? 0.72 : 1.05;
+    } else if (style === 'lollipop') {
+      const vertical = (t - 0.62) / 0.52;
+      const profile = Math.sqrt(Math.max(0.12, 1 - vertical * vertical));
+      rx = rz = Math.max(1, effectiveRadius * profile);
+    } else if (style === 'umbrella') {
+      rx = effectiveRadius * (t > 0.72 ? 0.72 : 1);
+      rz = effectiveRadius * (t > 0.72 ? 0.72 : 0.82);
+    } else if (style === 'broad' || style === 'acacia') {
+      rx = effectiveRadius * (1.08 - t * 0.16);
+      rz = effectiveRadius * (1 - t * 0.12);
+    } else if (style === 'bush') {
+      rx = rz = Math.max(1, effectiveRadius * (1 - Math.abs(t - 0.5) * 0.48));
     } else {
-      const vertical = (layer - (canopyHeight - 1) / 2) / (canopyHeight / 2);
-      const scale = Math.sqrt(Math.max(0.18, 1 - vertical * vertical));
-      rx = rz = radius * scale;
+      const vertical = (t - 0.5) / 0.72;
+      const profile = Math.sqrt(Math.max(0.15, 1 - vertical * vertical));
+      rx = rz = Math.max(1, effectiveRadius * profile);
     }
+
+    const candidates = [];
     for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx += 1) {
       for (let dz = -Math.ceil(rz); dz <= Math.ceil(rz); dz += 1) {
         const distance = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-        if (distance > 1.08) continue;
-        if (options.style === 'umbrella' && layer === 0 && distance < 0.1) continue;
-        const noise = ((Math.abs(dx * 17 + dz * 31 + layer * 13) * 7) % 100) / 100;
-        if (noise > options.density) continue;
-        const x = centerX + dx;
-        const y = canopyBase + layer;
-        const z = centerZ + dz;
-        if (!cells.has(x + ',' + y + ',' + z)) {
-          addCell(cells, leavesBlock, x, y, z, leavesBlock);
+        if (distance > 1.14) continue;
+        if (style === 'umbrella' && layer === 0 && distance < 0.1) continue;
+        const noise = ((Math.abs(dx * 17 + dz * 31 + layer * 13) * 7) % 100) / 1000;
+        candidates.push({
+          x: centerX + dx,
+          y: height - 1 + layer,
+          z: centerZ + dz,
+          score: distance + noise
+        });
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    layerCandidates.push(candidates);
+  }
+
+  const requestedLeaves = Number.isFinite(variant.leaves) ? variant.leaves : 64;
+  const desiredLeaves = Math.max(1, Math.round(requestedLeaves * density));
+  const candidates = [];
+  const maxPerLayer = Math.max(1, Math.ceil(desiredLeaves / layers));
+  const quotas = layerCandidates.map((items) => Math.min(items.length, maxPerLayer));
+  let allocated = quotas.reduce((total, amount) => total + amount, 0);
+  while (allocated < desiredLeaves) {
+    let changed = false;
+    for (let layer = 0; layer < layerCandidates.length && allocated < desiredLeaves; layer += 1) {
+      if (quotas[layer] < layerCandidates[layer].length) {
+        quotas[layer] += 1;
+        allocated += 1;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  // Reserve the primary leaf quota on every layer first. Keep all remaining
+  // positions as a backfill pool so trunk/branch collisions never reduce the
+  // documented leaf total.
+  for (let layer = 0; layer < layerCandidates.length; layer += 1) {
+    const items = layerCandidates[layer];
+    for (const position of items.slice(0, quotas[layer])) candidates.push({ ...position, priority: 0 });
+    for (const position of items.slice(quotas[layer])) candidates.push({ ...position, priority: 1 });
+  }
+  candidates.sort((a, b) =>
+    a.priority - b.priority || a.y - b.y || a.score - b.score
+  );
+
+  let placedLeaves = 0;
+  for (const position of candidates) {
+    if (placedLeaves >= desiredLeaves) break;
+    const key = position.x + ',' + position.y + ',' + position.z;
+    if (cells.has(key)) continue;
+    addCell(cells, leavesBlock, position.x, position.y, position.z, leavesBlock);
+    placedLeaves += 1;
+  }
+  if (placedLeaves < desiredLeaves) {
+    throw new Error('The selected canopy size cannot fit the reference leaf count. Increase the canopy radius or layer count.');
+  }
+
+  const extraCounts = {};
+  const missingExtras = [];
+  function addExtra(blockId, x, y, z, label) {
+    if (!availableBlocks.has(blockId)) {
+      if (!missingExtras.includes(label)) missingExtras.push(label);
+      return;
+    }
+    const before = cells.size;
+    addCell(cells, blockId, x, y, z, blockId);
+    if (cells.size > before) extraCounts[blockId] = (extraCounts[blockId] || 0) + 1;
+  }
+
+  // Mangrove reference materials: buttress roots, hanging vines and a propagule.
+  if (variant.roots) {
+    const directions = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (let index = 0; index < variant.roots; index += 1) {
+      const direction = directions[index % directions.length];
+      const step = 1 + Math.floor(index / directions.length);
+      addExtra('mangrove_roots', centerX + direction[0] * step, 0, centerZ + direction[1] * step, 'Mangrove Roots');
+    }
+  }
+  if (variant.vines) {
+    const ringRadius = radius + 1;
+    const ring = [];
+    const seenRingPositions = new Set();
+    for (let offset = -ringRadius; offset <= ringRadius; offset += 1) {
+      for (const [dx, dz] of [
+        [offset, -ringRadius], [offset, ringRadius],
+        [-ringRadius, offset], [ringRadius, offset]
+      ]) {
+        const key = dx + ',' + dz;
+        if (!seenRingPositions.has(key)) {
+          seenRingPositions.add(key);
+          ring.push([dx, dz]);
         }
       }
     }
+    for (let index = 0; index < variant.vines; index += 1) {
+      const [dx, dz] = ring[index % ring.length];
+      const y = Math.max(1, height - 1 + Math.floor(index / ring.length));
+      addExtra('vine', centerX + dx, y, centerZ + dz, 'Vines');
+    }
+  }
+  if (variant.propagules) {
+    addExtra('mangrove_propagule', centerX + radius + 1, Math.max(1, height - 2), centerZ, 'Mangrove Propagule');
+  }
+
+  // Pale oak material table lists seven hanging-moss blocks; the Creaking
+  // variant adds one Creaking Heart while retaining the normal tree layers.
+  if (variant.moss) {
+    const mossPositions = [
+      [centerX - radius - 1, canopyTop - 1, centerZ],
+      [centerX + radius + 1, canopyTop - 1, centerZ],
+      [centerX, canopyTop - 1, centerZ - radius - 1],
+      [centerX, canopyTop - 1, centerZ + radius + 1],
+      [centerX - radius - 1, canopyTop - 2, centerZ - 1],
+      [centerX + radius + 1, canopyTop - 2, centerZ + 1],
+      [centerX + 1, canopyTop - 3, centerZ + radius + 1]
+    ];
+    for (const [x, y, z] of mossPositions.slice(0, variant.moss)) {
+      addExtra('pale_hanging_moss', x, Math.max(0, y), z, 'Pale Hanging Moss');
+    }
+  }
+  if (variant.creakingHeart) {
+    addExtra('creaking_heart', centerX + trunkWidth, Math.floor(height / 2), centerZ, 'Creaking Heart');
   }
 
   const tree = [...cells.values()];
   if (tree.length > 1800) throw new Error('This tree is too dense. Reduce its canopy size or height.');
-  return { tree, preset, trunkBlock, leavesBlock, centerX, centerZ };
+  const logCount = tree.filter((block) => block.id === trunkBlock).length;
+  const leafCount = tree.filter((block) => block.id === leavesBlock).length;
+  return {
+    tree, preset, variant, trunkBlock, leavesBlock, centerX, centerZ,
+    logCount, leafCount, extraCounts, missingExtras, canopyLayers: layers
+  };
 }
 
 treeForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   treeButton.disabled = true;
-  setMessage(treeStatus, 'Generating tree blocks…');
+  setMessage(treeStatus, 'Building the selected tree layers…');
   try {
     await waitForBuilder();
     const options = {
       species: $('#treeSpecies').value,
+      variant: $('#treeVariant').value,
       trunkBlock: $('#treeTrunkBlock').value,
       leavesBlock: $('#treeLeavesBlock').value,
       style: $('#treeStyle').value,
@@ -479,15 +693,22 @@ treeForm.addEventListener('submit', async (event) => {
       }
     }
     const workspace = builder.getWorkspace();
-    const result = makeTree(options, workspace);
+    const availableBlocks = new Set(builder.getBlockOptions().map((entry) => entry.id));
+    const result = makeTree(options, workspace, availableBlocks);
     const inserted = builder.addBlocks(result.tree);
     if (!inserted.ok) throw new Error(inserted.error || 'The tree could not be placed.');
-    const logCount = result.tree.filter((block) => block.id === result.trunkBlock).length;
-    const leafCount = result.tree.length - logCount;
+
+    const extraSummary = Object.entries(result.extraCounts)
+      .map(([id, count]) => count + ' ' + id.replace(/_/g, ' '))
+      .join(', ');
+    const missingSummary = result.missingExtras.length
+      ? ' Optional reference blocks not found in this Bedrock catalog: ' + result.missingExtras.join(', ') + '.'
+      : '';
     setMessage(treeStatus,
-      result.preset.label + ' tree placed at X ' + result.centerX + ', Z ' + result.centerZ +
-      ' · ' + result.tree.length + ' blocks (' + logCount + ' trunk/branch, ' + leafCount +
-      ' canopy) using ' + result.trunkBlock + ' and ' + result.leavesBlock + '.'
+      result.variant.label + ' ' + result.preset.label + ' placed at X ' + result.centerX + ', Z ' + result.centerZ +
+      ' · ' + result.tree.length + ' blocks across ' + result.canopyLayers + ' canopy layers (' +
+      result.logCount + ' trunk/branch, ' + result.leafCount + ' canopy' +
+      (extraSummary ? ', ' + extraSummary : '') + ').' + missingSummary
     );
     closeTreeDialog();
     if (window.matchMedia('(max-width: 900px)').matches) builder.setView('canvas');
