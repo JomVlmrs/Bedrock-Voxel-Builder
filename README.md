@@ -10,6 +10,7 @@ This website was created with the assistance of AI. Its features and content are
 ## Features
 
 - 3D Bedrock structure editor with a searchable block catalogue and block-state controls.
+- **Structure Block-style Move mode:** move the full placed structure with X/Y/Z block offsets, inspect current and destination bounds, and preview the destination in 3D before applying. Moves preserve block states, custom models and spacing, and are rejected when the destination would extend outside the workspace.
 - **Reference-based tree generator:** build the Oak (Normal, Balloon, Swampland), Spruce (Normal, Matchstick, Lollipop), Birch, Jungle (Tree and Bush), Acacia, and Dark Oak structures documented in the [Minecraft Fandom Tree/Structure reference](https://minecraft.fandom.com/wiki/Tree/Structure). Tree layouts are reconstructed from the article's pictures, numbered layer groups, and material totals as individual editable blocks. The article does not list exact X/Z coordinates, so these are source-based voxel reconstructions rather than a downloadable or byte-for-byte schematic.
 - Import and export structure files, with optimized rendering for larger builds.
 - Per-account saved structure library: save, reopen, update and delete structures.

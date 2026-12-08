@@ -1,15 +1,15 @@
-const SHELL_CACHE = 'bvb-shell-v4';
+const SHELL_CACHE = 'bvb-shell-v6';
 const DATA_CACHE = 'bvb-data-v1';
 const CDN_CACHE = 'bvb-cdn-v1';
 
 const CORE_FILES = [
   '/', '/index.html',
   '/styles.css', '/responsive.css', '/device-layout.css',
-  '/custom-tools.css?v=62', '/structure-export.css?v=2',
+  '/custom-tools.css?v=62', '/structure-export.css?v=3',
   '/footer-community.css', '/offline.css',
   '/catalog-fallback.js', '/billing-client.js', '/bedrock-models.js',
-  '/builder.js?v=74', '/custom-tools.js?v=63',
-  '/structure-saves.js?v=2', '/structure-export.js?v=2',
+  '/builder.js?v=75', '/custom-tools.js?v=63',
+  '/structure-saves.js?v=2', '/structure-export.js?v=2', '/structure-move.js?v=1',
   '/visitor-tracker.js', '/block-icons.js', '/offline.js',
   '/data/sample-version.json', '/data/vanilla-blocks.json',
   '/data/block-states.json', '/data/terrain_texture.json',

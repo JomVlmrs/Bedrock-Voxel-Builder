@@ -34,6 +34,7 @@ const ui = {
   originY: $("#originY"), originZ: $("#originZ"),
   downloadFunction: $("#downloadFunction"), downloadStructure: $("#downloadStructure"),
   importStructure: $("#importStructure"), importStructureCatalog: $("#importStructureCatalog"),
+  moveStructure: $("#moveStructure"),
   structureFile: $("#structureFile"), structureVoidLegend: $("#structureVoidLegend"),
   statusText: $("#statusText"), summaryText: $("#summaryText"),
   importNotification: $("#importNotification"),
@@ -942,6 +943,7 @@ function updateBuildSummary() {
   ui.canvasDimensions.textContent = `${currentSize.x} × ${currentSize.y} × ${currentSize.z}`;
   ui.downloadFunction.disabled = total === 0;
   ui.downloadStructure.disabled = false;
+  if (ui.moveStructure) ui.moveStructure.disabled = total === 0;
   ui.emptyState.hidden = total > 0;
   const types = new Set([...placedBlocks.values()].map((block) => block.id)).size;
   const structureVoidCount = [...placedBlocks.values()].filter((block) => /(^|:)structure_void$/.test(block.name || block.id)).length;
@@ -2101,6 +2103,109 @@ function updateBlockPositions() {
   }
   if (importedBatchNeedsRebuild) scheduleImportedRenderBatchRebuild();
 }
+
+function movePlacedStructure(offset = {}) {
+  if (!placedBlocks.size) return { ok: false, error: "There are no placed blocks to move." };
+  const delta = {
+    x: Number(offset.x),
+    y: Number(offset.y),
+    z: Number(offset.z)
+  };
+  if (!Object.values(delta).every(Number.isInteger)) {
+    return { ok: false, error: "X, Y and Z offsets must be whole numbers." };
+  }
+  if (delta.x === 0 && delta.y === 0 && delta.z === 0) {
+    return { ok: false, error: "Enter a non-zero offset before applying Move." };
+  }
+
+  const records = [...placedBlocks.values()];
+  const bounds = records.reduce((result, record) => ({
+    minX: Math.min(result.minX, record.x),
+    minY: Math.min(result.minY, record.y),
+    minZ: Math.min(result.minZ, record.z),
+    maxX: Math.max(result.maxX, record.x),
+    maxY: Math.max(result.maxY, record.y),
+    maxZ: Math.max(result.maxZ, record.z)
+  }), {
+    minX: Infinity, minY: Infinity, minZ: Infinity,
+    maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity
+  });
+
+  const destination = {
+    minX: bounds.minX + delta.x,
+    minY: bounds.minY + delta.y,
+    minZ: bounds.minZ + delta.z,
+    maxX: bounds.maxX + delta.x,
+    maxY: bounds.maxY + delta.y,
+    maxZ: bounds.maxZ + delta.z
+  };
+  if (destination.minX < 0 || destination.minY < 0 || destination.minZ < 0 ||
+      destination.maxX >= currentSize.x || destination.maxY >= currentSize.y ||
+      destination.maxZ >= currentSize.z) {
+    return {
+      ok: false,
+      error: "The moved structure would leave the workspace. Reduce the offset or increase the workspace dimensions."
+    };
+  }
+
+  const previousActive = activePlacedBlockKey ? placedBlocks.get(activePlacedBlockKey) : null;
+  const ids = new Set(records.map((record) => record.id));
+  setPlacedSelectionHighlight(null);
+  clearImportedRenderBatches();
+  importedBatchNeedsRebuild = false;
+  blockHitTargets = [];
+
+  for (const record of records) {
+    if (record.group) worldGroup.remove(record.group);
+    record.group = null;
+    record.hitbox = null;
+    record.selectionOutline = null;
+    record.x += delta.x;
+    record.y += delta.y;
+    record.z += delta.z;
+  }
+
+  placedBlocks = new Map(records.map((record) => [
+    cellKey(record.x, record.y, record.z),
+    record
+  ]));
+  activePlacedBlockKey = previousActive
+    ? cellKey(previousActive.x, previousActive.y, previousActive.z)
+    : null;
+  highlightedPlacedKey = null;
+
+  for (const record of records) {
+    if (!record.isBatchedImport) createPlacedBlock(record);
+  }
+  for (const record of records) refreshConnectedModelsNear(record.x, record.y, record.z);
+
+  if (records.some((record) => record.isBatchedImport)) {
+    importedBatchNeedsRebuild = true;
+    scheduleImportedRenderBatchRebuild();
+  }
+  if (activePlacedBlockKey && placedBlocks.has(activePlacedBlockKey)) {
+    setPlacedSelectionHighlight(activePlacedBlockKey);
+    if (selectedBlock) updateSelectedBlockDisplay(selectedBlock, placedBlocks.get(activePlacedBlockKey));
+  } else if (selectedBlock) {
+    updateSelectedBlockDisplay(selectedBlock);
+  }
+
+  ids.forEach(updateUsedCount);
+  updateBuildSummary();
+  resetCamera();
+  requestCanvasRender();
+  setStatus(
+    "Moved " + records.length.toLocaleString() + " blocks by X " + delta.x +
+    ", Y " + delta.y + ", Z " + delta.z + ".",
+    "success"
+  );
+  return {
+    ok: true,
+    moved: records.length,
+    offset: delta,
+    bounds: destination
+  };
+}
 function resetCamera() {
   if (!camera || !controls) return;
 
@@ -3179,6 +3284,9 @@ function wireEvents() {
     if (entry) selectBlock(entry);
   });
   ui.canvasMode.addEventListener("click", () => setCanvasMode(canvasMode === "build" ? "select" : "build"));
+  ui.moveStructure?.addEventListener("click", () => {
+    window.dispatchEvent(new CustomEvent("bv:open-structure-move"));
+  });
   ui.stateControls.addEventListener("change", (event) => {
     if (event.target.matches("select[data-state-key]")) applyStateControlChanges();
   });
@@ -3270,6 +3378,9 @@ window.BedrockBuilder = {
     selectBlock(entry);
     return true;
   },
+  moveStructure(offset) {
+    return movePlacedStructure(offset);
+  },
   getSaveData() {
     return {
       size: { ...currentSize },
@@ -3335,6 +3446,11 @@ window.BedrockBuilder = {
     previewControls.update();
 
     let previewSettings = normalizeStructureExportSettings(options.settings || {});
+    let previewOffset = {
+      x: Number.isInteger(Number(options.offset?.x)) ? Number(options.offset.x) : 0,
+      y: Number.isInteger(Number(options.offset?.y)) ? Number(options.offset.y) : 0,
+      z: Number.isInteger(Number(options.offset?.z)) ? Number(options.offset.z) : 0
+    };
     let showBounds = options.showBoundingBox !== false;
     let disposed = false;
     let animationFrame = 0;
@@ -3356,13 +3472,18 @@ window.BedrockBuilder = {
       previewBlocks.clear();
 
       for (const record of placedBlocks.values()) {
-        if (!isInsideStructureBounds(record, size)) continue;
+        const movedRecord = {
+          x: record.x + previewOffset.x,
+          y: record.y + previewOffset.y,
+          z: record.z + previewOffset.z
+        };
+        if (!isInsideStructureBounds(movedRecord, size)) continue;
         const blockGroup = new THREE.Group();
         blockGroup.scale.setScalar(BLOCK_PIXELS);
         blockGroup.position.set(
-          (record.x - (size.x - 1) / 2) * BLOCK_PIXELS,
-          (record.y + 0.5 - size.y / 2) * BLOCK_PIXELS,
-          (record.z - (size.z - 1) / 2) * BLOCK_PIXELS
+          (movedRecord.x - (size.x - 1) / 2) * BLOCK_PIXELS,
+          (movedRecord.y + 0.5 - size.y / 2) * BLOCK_PIXELS,
+          (movedRecord.z - (size.z - 1) / 2) * BLOCK_PIXELS
         );
         createBlockModel(blockGroup, record);
         previewBlocks.add(blockGroup);
@@ -3439,6 +3560,14 @@ window.BedrockBuilder = {
         const nextSizeKey = [nextSettings.size.x, nextSettings.size.y, nextSettings.size.z].join("x");
         previewSettings = nextSettings;
         if (previousSizeKey !== nextSizeKey) rebuildPreviewGeometry(false);
+      },
+      updateOffset(offset = {}) {
+        previewOffset = {
+          x: Number.isInteger(Number(offset.x)) ? Number(offset.x) : 0,
+          y: Number.isInteger(Number(offset.y)) ? Number(offset.y) : 0,
+          z: Number.isInteger(Number(offset.z)) ? Number(offset.z) : 0
+        };
+        rebuildPreviewGeometry(false);
       },
       dispose() {
         if (disposed) return;

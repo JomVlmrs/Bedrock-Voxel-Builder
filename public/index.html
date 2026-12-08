@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./responsive.css">
   <link rel="stylesheet" href="./device-layout.css">
   <link rel="stylesheet" href="./custom-tools.css?v=62">
-  <link rel="stylesheet" href="./structure-export.css?v=2">
+  <link rel="stylesheet" href="./structure-export.css?v=3">
   <link rel="stylesheet" href="./footer-community.css">
   <link rel="stylesheet" href="./offline.css">
   <script type="importmap">
@@ -181,6 +181,7 @@
         <span id="structureVoidLegend" class="structure-void-legend" hidden><i aria-hidden="true"></i><span>STRUCTURE VOID · EDITOR MARKER ONLY</span></span>
         <div class="preview-actions">
           <button id="canvasMode" class="text-button mode-toggle" type="button" aria-pressed="false">Select block</button>
+          <button id="moveStructure" class="text-button" type="button" disabled title="Move every placed block by an X/Y/Z offset">Move structure</button>
           <button id="importStructure" class="text-button structure-import-action" type="button">Import .mcstructure / .mcfunction ↑</button>
           <input id="structureFile" type="file" accept=".mcstructure,.mcfunction,.txt,application/octet-stream,text/plain" hidden>
           <button id="resetView" class="text-button" type="button" title="Zoom and center the camera on the placed structure">Fit structure ↗</button>
@@ -284,6 +285,70 @@
         <div class="structure-export-downloads">
           <button id="exportStructureFunction" class="structure-export-function" type="button">DOWNLOAD .MCFUNCTION</button>
           <button id="exportStructureFile" class="structure-export-primary" type="button">EXPORT .MCSTRUCTURE</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="structureMoveDialog" class="structure-export-dialog structure-move-dialog" aria-labelledby="structureMoveTitle">
+    <div class="structure-export-shell">
+      <header class="structure-export-header">
+        <div class="structure-export-heading-copy">
+          <span class="structure-export-eyebrow">MINECRAFT BEDROCK EDITION</span>
+          <h2 id="structureMoveTitle">Structure Block <span>· Move</span></h2>
+          <p>Shift the complete placed structure inside the workspace using block offsets.</p>
+        </div>
+        <button id="closeStructureMove" class="structure-export-close" type="button" aria-label="Close structure move">×</button>
+      </header>
+      <div class="structure-export-layout">
+        <section class="structure-export-settings" aria-label="Move settings">
+          <div class="structure-export-mode"><span class="structure-mode-indicator"></span> MODE <strong>MOVE</strong></div>
+          <p class="structure-move-intro">Enter an offset for each axis. Positive values move right/up/forward; negative values move left/down/back.</p>
+          <div class="structure-export-values structure-move-values">
+            <div class="structure-axis-column">
+              <strong>OFFSET · BLOCKS</strong>
+              <label><i class="axis-x">X</i><input id="moveOffsetX" type="number" min="-256" max="256" step="1" value="0" aria-label="Move offset X"></label>
+              <label><i class="axis-y">Y</i><input id="moveOffsetY" type="number" min="-256" max="256" step="1" value="0" aria-label="Move offset Y"></label>
+              <label><i class="axis-z">Z</i><input id="moveOffsetZ" type="number" min="-256" max="256" step="1" value="0" aria-label="Move offset Z"></label>
+            </div>
+            <div class="structure-axis-column structure-move-bounds">
+              <strong>CURRENT BOUNDS</strong>
+              <span id="moveSourceBounds">—</span>
+              <strong>DESTINATION BOUNDS</strong>
+              <span id="moveTargetBounds">—</span>
+              <small id="moveDimensions">0 × 0 × 0 blocks</small>
+            </div>
+          </div>
+          <p class="structure-export-values-help">The whole build moves together. Blocks, states, custom models and their relative spacing stay unchanged. The move is rejected when any block would leave the workspace.</p>
+          <div class="structure-export-summary">
+            <strong id="moveBlockCount">0 BLOCKS</strong>
+            <span id="moveOffsetSummary">OFFSET · X 0 · Y 0 · Z 0</span>
+          </div>
+          <p id="structureMoveStatus" class="structure-export-status" role="status" aria-live="polite">Enter an offset to preview the destination.</p>
+        </section>
+        <section class="structure-export-preview-section" aria-label="Moved structure preview">
+          <div class="structure-preview-heading">
+            <span>DESTINATION PREVIEW</span>
+            <span id="movePreviewDimensions">16 × 16 × 16</span>
+          </div>
+          <div class="structure-preview-frame">
+            <canvas id="structureMovePreview" aria-label="Three-dimensional preview of the moved structure"></canvas>
+            <div class="structure-preview-overlay">
+              <span>STRUCTURE DESTINATION</span>
+              <small>DRAG TO ROTATE · SCROLL TO ZOOM</small>
+            </div>
+          </div>
+          <div class="structure-preview-foot">
+            <span>MOVE MODE</span>
+            <span id="movePreviewRange">X 0–0 · Y 0–0 · Z 0–0</span>
+          </div>
+        </section>
+      </div>
+      <footer class="structure-export-footer">
+        <button id="cancelStructureMove" class="structure-export-cancel" type="button">CANCEL</button>
+        <div class="structure-export-downloads structure-move-actions">
+          <button id="resetStructureMove" class="structure-export-function" type="button">RESET OFFSETS</button>
+          <button id="applyStructureMove" class="structure-export-primary" type="button" disabled>APPLY MOVE</button>
         </div>
       </footer>
     </div>
@@ -570,10 +635,11 @@
   <input id="replaceCustomBlockTexture" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
 
   <script defer src="./catalog-fallback.js"></script>
-  <script type="module" src="./builder.js?v=74"></script>
+  <script type="module" src="./builder.js?v=75"></script>
   <script type="module" src="./custom-tools.js?v=63"></script>
   <script type="module" src="./structure-saves.js?v=2"></script>
   <script type="module" src="./structure-export.js?v=2"></script>
+  <script type="module" src="./structure-move.js?v=1"></script>
   <script defer src="./visitor-tracker.js"></script>
   <script defer src="./block-icons.js"></script>
   <script defer src="./offline.js"></script>
